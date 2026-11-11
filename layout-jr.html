@@ -1512,11 +1512,132 @@ function trocaCrsItem(it,p){
       return L.latLng(mid.geometry.coordinates[1], mid.geometry.coordinates[0]);
     } catch (e) { return null; }
   }
+  // Ponto do rótulo de um polígono: CENTRO DA ÁREA (centro de massa de cada parte, ponderado pela área),
+  // igual ao index.html — e não a média dos vértices (turf.centroid), que é puxada para onde o contorno tem
+  // mais detalhe. Se o centro cair fora da feição (forma em "L"/"C", partes separadas por mar), o rótulo vai
+  // para o meio do trecho mais largo da feição na altura do centro.
+  function pontoDentroPorLinhaLO(polys, y) {
+    const xs = [];
+    polys.forEach(function (p) {
+      p.forEach(function (r) {
+        for (let i = 0; i < r.length - 1; i++) {
+          const a = r[i], b = r[i + 1];
+          if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+        }
+      });
+    });
+    xs.sort(function (u, v) { return u - v; });
+    let best = null, w = 0;
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const d = xs[i + 1] - xs[i];
+      if (d > w) { w = d; best = [(xs[i] + xs[i + 1]) / 2, y]; }
+    }
+    return best;
+  }
   function polygonCentroidLO(feature) {
+    try {
+      const g = feature.geometry;
+      const polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+      let sx = 0, sy = 0, sa = 0;
+      polys.forEach(function (p) {
+        try {
+          const pf = turf.polygon(p), a = turf.area(pf), c = turf.centerOfMass(pf).geometry.coordinates;
+          if (a > 0 && isFinite(c[0]) && isFinite(c[1])) { sx += c[0] * a; sy += c[1] * a; sa += a; }
+        } catch (e) { /* parte inválida: ignora */ }
+      });
+      if (sa > 0) {
+        let x = sx / sa, y = sy / sa;
+        if (!turf.booleanPointInPolygon(turf.point([x, y]), feature)) {
+          const q = pontoDentroPorLinhaLO(polys, y) || turf.pointOnFeature(feature).geometry.coordinates;
+          x = q[0]; y = q[1];
+        }
+        return L.latLng(y, x);
+      }
+    } catch (e) { /* cai no cálculo simples abaixo */ }
     try {
       const c = turf.centroid(feature);
       return L.latLng(c.geometry.coordinates[1], c.geometry.coordinates[0]);
     } catch (e) { return null; }
+  }
+
+  // ---- Formato numérico dos rótulos (portado do index.html: labeling.numFmt = { br, decimals }) ----
+  // br = padrão brasileiro (1.234,56); decimals = nº de casas (arredonda) ou null = todas as casas.
+  // Só vale quando o campo do rótulo é numérico. Trabalha com o texto do número (sem erro de ponto flutuante).
+  function normalizarNumFmtLO(nf) {
+    if (!nf) return null;
+    if (nf.enabled !== undefined) { // formato antigo { enabled, decimals }
+      const antigo = !!nf.enabled;
+      return { br: antigo, decimals: antigo && typeof nf.decimals === 'number' ? nf.decimals : null };
+    }
+    return { br: !!nf.br, decimals: nf.decimals == null ? null : nf.decimals };
+  }
+  function valorNumericoLO(v) {
+    if (typeof v === 'number') return isFinite(v);
+    return typeof v === 'string' && /^-?(0|[1-9]\d*)(\.\d+)?$/.test(v.trim());
+  }
+  function campoEhNumericoLO(gj, campo) {
+    if (!gj || !gj.features || !campo) return false;
+    let achou = false;
+    for (let i = 0; i < gj.features.length; i++) {
+      const f = gj.features[i], v = f && f.properties ? f.properties[campo] : undefined;
+      if (v === undefined || v === null || v === '') continue;
+      if (!valorNumericoLO(v)) return false;
+      achou = true;
+    }
+    return achou;
+  }
+  function expandirExpLO(str) { // "1.5e-7" -> "0.00000015"
+    const m = /^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(str);
+    if (!m) return str;
+    const dig = m[1] + (m[2] || ''), pos = m[1].length + parseInt(m[3], 10);
+    if (pos <= 0) return '0.' + new Array(1 - pos).join('0') + dig;
+    if (pos >= dig.length) return dig + new Array(pos - dig.length + 1).join('0');
+    return dig.slice(0, pos) + '.' + dig.slice(pos);
+  }
+  function somaUmLO(d) { // "1299" -> "1300"
+    const a = d.split(''); let k = a.length - 1;
+    while (k >= 0) { if (a[k] === '9') { a[k] = '0'; k--; } else { a[k] = String(+a[k] + 1); return a.join(''); } }
+    return '1' + a.join('');
+  }
+  function formatarNumeroLO(v, dec, br) {
+    const n = typeof v === 'number' ? v : Number(String(v).trim());
+    if (!isFinite(n)) return String(v);
+    let str = typeof v === 'string' ? v.trim() : String(n);
+    const neg = str.charAt(0) === '-';
+    if (neg) str = str.slice(1);
+    const pt = expandirExpLO(str).split('.');
+    let inteiro = pt[0], frac = pt[1] || '';
+    if (dec != null) {
+      dec = Math.max(0, Math.min(20, Math.round(+dec) || 0));
+      const sobra = frac.length > dec ? frac.charAt(dec) : '0';
+      let dg = inteiro + (frac.length > dec ? frac.slice(0, dec) : frac + new Array(dec - frac.length + 1).join('0'));
+      if (sobra >= '5') dg = somaUmLO(dg);
+      while (dg.length <= dec) dg = '0' + dg;
+      inteiro = dg.slice(0, dg.length - dec); frac = dg.slice(dg.length - dec);
+    }
+    inteiro = inteiro.replace(/^0+(?=\d)/, '');
+    const sinal = neg && /[1-9]/.test(inteiro + frac) ? '-' : '';
+    if (br) inteiro = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return sinal + inteiro + (frac ? (br ? ',' : '.') + frac : '');
+  }
+
+  // ---- Chamadas (linha ligando a feição ao rótulo deslocado), como no index.html ----
+  // Os deslocamentos já chegam em px do mapa do layout (multiplicados por posK).
+  function desenharChamadaLO(item, anchors, anchorLatLng, offXPx, offYPx, cfg) {
+    if (!cfg || !cfg.enabled) return;
+    if (!offXPx && !offYPx) return;
+    try {
+      const m = item.leaflet;
+      const a = m.latLngToLayerPoint(anchorLatLng);
+      const fim = m.layerPointToLatLng(L.point(a.x + offXPx, a.y + offYPx));
+      const linha = L.polyline([anchorLatLng, fim], {
+        color: cfg.color || '#606060',
+        weight: Math.max(0.5, mmToPxLO(cfg.width || 0.3)),
+        interactive: false,
+        className: 'qw-label-callout',
+      }).addTo(m);
+      anchors.push(linha);
+    } catch (e) { /* mapa ainda sem projeção: ignora esta chamada */ }
   }
   function featureKeyLO(layer, feature) {
     const feats = (layer.geojson && layer.geojson.features) || [];
@@ -1563,6 +1684,25 @@ function trocaCrsItem(it,p){
     const withinZoomRange = !rendering || !rendering.scaleVisibilityEnabled ||
       (currentZoom >= rendering.zoomMin && currentZoom <= rendering.zoomMax);
     const shouldLabel = labeling && labeling.enabled && labeling.field && withinZoomRange;
+    // Formato numérico: só vale se o campo for mesmo numérico e algo tiver sido configurado
+    const nfLO = labeling ? normalizarNumFmtLO(labeling.numFmt) : null;
+    const fmtNum = !!(shouldLabel && nfLO && (nfLO.br || nfLO.decimals != null) && campoEhNumericoLO(layerData.geojson, labeling.field));
+
+    // Sobreposição (igual ao index): com "Permitir sobreposição" desligado, esconde o rótulo cuja caixa
+    // colide com outro já aceito da mesma camada; rótulo fixado nunca é escondido.
+    const allowOverlap = !rendering || rendering.allowOverlap !== false;
+    const acceptedBoxes = [];
+    function abrirTooltipLO(target, exempt) {
+      target.openTooltip();
+      if (allowOverlap || exempt) return;
+      const tt = target.getTooltip && target.getTooltip();
+      const el = tt && tt.getElement && tt.getElement();
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const box = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      if (acceptedBoxes.some(b => b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top)) target.closeTooltip();
+      else acceptedBoxes.push(box);
+    }
 
     leafletLayer.eachLayer(sub => {
       if (typeof sub.unbindTooltip === 'function') sub.unbindTooltip();
@@ -1576,7 +1716,8 @@ function trocaCrsItem(it,p){
       const override = labeling.perFeature && labeling.perFeature[fKey];
       if (override && override.hidden) return;
 
-      const html = buildLabelHtmlLO(rawVal, labeling);
+      const html = buildLabelHtmlLO(fmtNum && valorNumericoLO(rawVal) ? formatarNumeroLO(rawVal, nfLO.decimals, nfLO.br) : rawVal, labeling);
+      const isPinned = !!(override && override.pinned);
       const extraOffX = ((override && override.offsetXPx) || 0) * posK;
       const extraOffY = ((override && override.offsetYPx) || 0) * posK;
 
@@ -1591,7 +1732,8 @@ function trocaCrsItem(it,p){
         const offsetXPx = (mmToPxLO(p.offsetX || 0) + cfg.dx) * posK + extraOffX;
         const offsetYPx = (mmToPxLO(p.offsetY || 0) + cfg.dy) * posK + extraOffY;
         sub.bindTooltip(html, { permanent: true, direction: cfg.direction, className: 'qw-label', opacity: 1, offset: [offsetXPx, offsetYPx] });
-        sub.openTooltip();
+        abrirTooltipLO(sub, isPinned);
+        try { desenharChamadaLO(item, anchors, sub.getLatLng(), offsetXPx, offsetYPx, labeling.callout); } catch (e) {}
         return;
       }
       if (isLine) {
@@ -1602,7 +1744,8 @@ function trocaCrsItem(it,p){
         const anchor = makeInvisibleAnchorLO(mid).addTo(item.leaflet);
         anchors.push(anchor);
         anchor.bindTooltip(html, { permanent: true, direction: 'center', className: 'qw-label', opacity: 1, offset: [extraOffX, lineOffsetYPx] });
-        anchor.openTooltip();
+        abrirTooltipLO(anchor, isPinned);
+        desenharChamadaLO(item, anchors, mid, extraOffX, lineOffsetYPx, labeling.callout);
         return;
       }
       if (isPolygon) {
@@ -1614,7 +1757,8 @@ function trocaCrsItem(it,p){
         const anchor = makeInvisibleAnchorLO(centroid).addTo(item.leaflet);
         anchors.push(anchor);
         anchor.bindTooltip(html, { permanent: true, direction: 'center', className: 'qw-label', opacity: 1, offset: [polyOffsetXPx, polyOffsetYPx] });
-        anchor.openTooltip();
+        abrirTooltipLO(anchor, isPinned);
+        desenharChamadaLO(item, anchors, centroid, polyOffsetXPx, polyOffsetYPx, labeling.callout);
         return;
       }
       sub.bindTooltip(html, { permanent: true, direction: 'center', className: 'qw-label', opacity: 1 });
@@ -7139,34 +7283,34 @@ function refazerLay(){
 
 /* ---------- Tutorial guiado do layout (balões + tela escurecida) ---------- */
 var PASSOS_TUTORIAL_LAYOUT=[
-  {t:"Bem-vindo ao Layout!",x:"Aqui você monta o mapa para <b>imprimir ou exportar</b>: coloca o mapa, a legenda, a escala, a seta do Norte, textos e imagens numa folha A4. Use <b>Próximo</b> (ou a seta → do teclado). Para sair, clique em <b>Pular tutorial</b> ou aperte Esc."},
-  {sel:"#pagina",t:"A folha",x:"Esta é a folha A4 que será exportada. Cada item colocado nela pode ser <b>arrastado</b> para mudar de lugar e <b>redimensionado</b> puxando a bolinha laranja. Clique num item para ver as opções dele em <b>Propriedades</b>. Use a <b>roda do mouse</b> (ou a pinça no celular) para <b>aproximar e afastar</b> a folha e <b>arraste o fundo</b> (ou segure <b>Espaço</b> e arraste) para <b>movê-la</b>."},
-  {sel:"#b-lays",t:"Layouts",pos:"baixo",x:"Volta à lista de layouts deste mapa, onde você cria, abre, renomeia, duplica ou exclui. Se houver alterações não salvas, o site avisa antes de sair."},
-  {sel:"#salvar",t:"Salvar",x:"O layout <b>só é guardado quando você clica aqui</b>: não existe salvamento automático. Ele precisa ter pelo menos um item."},
-  {sel:"#imprimir",t:"Exportar",x:"Gera o layout em <b>PNG</b> (imagem da página inteira, em alta resolução) ou em <b>PDF</b> (abre a impressão; escolha “Salvar como PDF”)."},
-  {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"Voltam ou repetem as últimas ações na folha. Atalhos: <b>Ctrl+Z</b> e <b>Ctrl+Y</b>."},
-  {sel:"#b-modelos",t:"Modelos",x:"Abre uma galeria de folhas prontas, cada uma com a prévia. Ao escolher, mapa, legenda, escala, seta do Norte e textos entram na folha já organizados: depois é só <b>ajustar a visualização de cada mapa</b>. Se já houver itens na folha, eles são substituídos (dá para voltar com Ctrl+Z)."},
-  {sel:"#b-folha",t:"Folha",x:"Escolha o <b>tamanho da folha</b>: A0 a A10, série B, Carta, Ofício, pôsteres, telas ou um <b>tamanho personalizado</b> (mm, cm, pol ou px), em paisagem ou retrato. A folha começa em A4. Se já houver itens, você decide se eles <b>acompanham a mudança</b> (proporcionalmente) ou se só a folha muda, com os itens no lugar. Nessa janela também dá para ligar as <b>réguas e as linhas de guia</b>."},
-  {sel:'[data-add="mapa"]',t:"Mapa",x:"Coloca na folha o mapa que você montou. Depois, em <b>Propriedades</b>, ajuste a escala, as camadas, a grade de coordenadas e a moldura."},
-  {sel:'[data-add="legenda"]',t:"Legenda",x:"Mostra o que cada cor e cada camada quer dizer. Em Propriedades você escolhe as camadas, muda a ordem, edita os rótulos e define o <b>arredondamento de canto</b>."},
-  {sel:'[data-add="escala"]',t:"Escala",x:"Barra de escala ligada a um mapa da folha: quanto mede o mapa. Há vários estilos e unidades (metros, quilômetros, milhas…)."},
-  {sel:'[data-add="norte"]',t:"Seta do Norte",x:"Coloca uma seta de orientação. Em Propriedades você escolhe o estilo e as cores."},
-  {sel:'[data-add="texto"]',t:"Texto",x:"Escreve títulos e textos na folha. Dá para mudar fonte, tamanho, cor, alinhamento, contorno e sombra."},
-  {sel:'[data-add="fig"]',t:"Imagem",x:"Coloca uma imagem do seu computador (JPG, PNG ou WebP, até 8 MB) ou um desenho pronto, como logotipos e símbolos."},
-  {sel:"#dd-formas",t:"Formas",x:"Desenha formas simples. Clicar no botão repete a última forma escolhida; a <b>setinha ao lado</b> abre o menu para trocar entre retângulo, círculo, triângulo, <b>polígono</b> e <b>linha</b>. No polígono você escolhe a <b>quantidade de lados</b> em Propriedades; na linha, a cor, a espessura e o tipo de <b>cada ponta</b> (arredondada, quadrada, pontuda, setas…). Arraste as bolinhas laranja da linha para mudar o tamanho e a direção."},
-  {sel:"#dd-levantar",t:"Levantar",x:"Muda a ordem dos itens: levantar, baixar, trazer para a frente ou enviar para trás. A <b>setinha ao lado</b> abre as outras opções. Atalhos: <b>Ctrl+]</b> e <b>Ctrl+[</b>."},
-  {sel:"#dd-alinhar",t:"Alinhar",x:"Alinha os itens escolhidos pela esquerda, centro, direita, topo, meio ou base. Para escolher vários itens, segure <b>Shift</b> e clique neles. Também alinha <b>linhas de guia</b> escolhidas (Ctrl ou Shift + clique)."},
-  {sel:"#dd-distribuir",t:"Distribuir",x:"Espalha três ou mais itens escolhidos com espaços iguais entre eles, na horizontal ou na vertical. Vale também para linhas de guia."},
-  {sel:"#dd-tamanho",t:"Redimensionar",x:"Deixa os itens escolhidos com a mesma largura, a mesma altura ou o mesmo tamanho."},
-  {sel:".grupo-tema select",t:"Tema",x:"Muda as cores do site (Claro, Escuro, Oceano, Ameixa ou Brasa). Não altera o que sai na exportação."},
-  {sel:".dir .abas",t:"Propriedades e Camadas da folha",pos:"esq",x:"<b>Propriedades</b> mostra as opções do item escolhido: texto, cores, fundo, borda, giro e o que for específico dele. <b>Camadas</b> lista todos os itens da folha: o olho esconde, o cadeado trava e arrastar muda a ordem (o de cima fica na frente)."},
-  {t:"Pronto!",x:"Dicas: <b>Shift+clique</b> escolhe vários itens, <b>Ctrl+C</b> e <b>Ctrl+V</b> copiam e colam, e lembre de clicar em <b>Salvar</b>. Para rever este tutorial, use o botão <b>Tutorial</b> na barra de cima."}
+  {t:"Bem-vindo ao Layout!",x:"<p>Aqui você monta o mapa para <b>imprimir ou exportar</b>: coloca o mapa, a legenda, a escala, a seta do Norte, textos e imagens numa folha A4.</p><p>Como usar:</p><ul><li><b>Próximo</b> (ou a seta → do teclado) avança;</li><li><b>Pular tutorial</b> (ou a tecla Esc) sai.</li></ul>"},
+  {sel:"#pagina",t:"A folha",x:"<p>Esta é a folha A4 que será exportada.</p><ul><li>Cada item colocado nela pode ser <b>arrastado</b> para mudar de lugar;</li><li>Puxe a bolinha laranja para <b>redimensionar</b>;</li><li>Clique num item para ver as opções dele em <b>Propriedades</b>;</li><li>Use a <b>roda do mouse</b> (ou a pinça no celular) para <b>aproximar e afastar</b> a folha;</li><li><b>Arraste o fundo</b> (ou segure <b>Espaço</b> e arraste) para <b>movê-la</b>.</li></ul>"},
+  {sel:"#b-lays",t:"Layouts",pos:"baixo",x:"<ul><li>Volta à lista de layouts deste mapa, onde você cria, abre, renomeia, duplica ou exclui;</li><li>Se houver alterações não salvas, o site avisa antes de sair.</li></ul>"},
+  {sel:"#salvar",t:"Salvar",x:"<ul><li>O layout <b>só é guardado quando você clica aqui</b>: não existe salvamento automático;</li><li>Ele precisa ter pelo menos um item.</li></ul>"},
+  {sel:"#imprimir",t:"Exportar",x:"<p>Gera o layout em:</p><ul><li><b>PNG</b>: imagem da página inteira, em alta resolução;</li><li><b>PDF</b>: abre a impressão; escolha “Salvar como PDF”.</li></ul>"},
+  {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"<p>Voltam ou repetem as últimas ações na folha. Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>"},
+  {sel:"#b-modelos",t:"Modelos",x:"<p>Abre uma galeria de folhas prontas, cada uma com a prévia.</p><ul><li>Ao escolher, mapa, legenda, escala, seta do Norte e textos entram na folha já organizados;</li><li>Depois é só <b>ajustar a visualização de cada mapa</b>;</li><li>Se já houver itens na folha, eles são substituídos (dá para voltar com Ctrl+Z).</li></ul>"},
+  {sel:"#b-folha",t:"Folha",x:"<p>Escolha o <b>tamanho da folha</b>:</p><ul><li>A0 a A10, série B, Carta, Ofício, pôsteres, telas ou um <b>tamanho personalizado</b> (mm, cm, pol ou px);</li><li>Em paisagem ou retrato;</li><li>A folha começa em A4;</li><li>Se já houver itens, você decide se eles <b>acompanham a mudança</b> (proporcionalmente) ou se só a folha muda, com os itens no lugar;</li><li>Nessa janela também dá para ligar as <b>réguas e as linhas de guia</b>.</li></ul>"},
+  {sel:'[data-add="mapa"]',t:"Mapa",x:"<ul><li>Coloca na folha o mapa que você montou;</li><li>Depois, em <b>Propriedades</b>, ajuste a escala, as camadas, a grade de coordenadas e a moldura.</li></ul>"},
+  {sel:'[data-add="legenda"]',t:"Legenda",x:"<ul><li>Mostra o que cada cor e cada camada quer dizer;</li><li>Em Propriedades você escolhe as camadas, muda a ordem, edita os rótulos e define o <b>arredondamento de canto</b>.</li></ul>"},
+  {sel:'[data-add="escala"]',t:"Escala",x:"<ul><li>Barra de escala ligada a um mapa da folha: quanto mede o mapa;</li><li>Há vários estilos e unidades (metros, quilômetros, milhas…).</li></ul>"},
+  {sel:'[data-add="norte"]',t:"Seta do Norte",x:"<ul><li>Coloca uma seta de orientação;</li><li>Em Propriedades você escolhe o estilo e as cores.</li></ul>"},
+  {sel:'[data-add="texto"]',t:"Texto",x:"<p>Escreve títulos e textos na folha. Dá para mudar:</p><ul><li>Fonte e tamanho;</li><li>Cor e alinhamento;</li><li>Contorno e sombra.</li></ul>"},
+  {sel:'[data-add="fig"]',t:"Imagem",x:"<p>Coloca na folha:</p><ul><li>Uma imagem do seu computador (JPG, PNG ou WebP, até 8 MB);</li><li>Um desenho pronto, como logotipos e símbolos.</li></ul>"},
+  {sel:"#dd-formas",t:"Formas",x:"<p>Desenha formas simples.</p><ul><li>Clicar no botão repete a última forma escolhida;</li><li>A <b>setinha ao lado</b> abre o menu para trocar entre retângulo, círculo, triângulo, <b>polígono</b> e <b>linha</b>;</li><li>No polígono você escolhe a <b>quantidade de lados</b> em Propriedades;</li><li>Na linha você escolhe a cor, a espessura e o tipo de <b>cada ponta</b> (arredondada, quadrada, pontuda, setas…);</li><li>Arraste as bolinhas laranja da linha para mudar o tamanho e a direção.</li></ul>"},
+  {sel:"#dd-levantar",t:"Levantar",x:"<p>Muda a ordem dos itens: levantar, baixar, trazer para a frente ou enviar para trás. A <b>setinha ao lado</b> abre as outras opções. Atalhos:</p><ul><li><b>Ctrl+]</b>: levantar (com Shift, trazer para a frente);</li><li><b>Ctrl+[</b>: baixar (com Shift, enviar para trás).</li></ul>"},
+  {sel:"#dd-alinhar",t:"Alinhar",x:"<ul><li>Alinha os itens escolhidos pela esquerda, centro, direita, topo, meio ou base;</li><li>Para escolher vários itens, segure <b>Shift</b> e clique neles;</li><li>Também alinha <b>linhas de guia</b> escolhidas (Ctrl ou Shift + clique).</li></ul>"},
+  {sel:"#dd-distribuir",t:"Distribuir",x:"<ul><li>Espalha três ou mais itens escolhidos com espaços iguais entre eles, na horizontal ou na vertical;</li><li>Vale também para linhas de guia.</li></ul>"},
+  {sel:"#dd-tamanho",t:"Redimensionar",x:"<p>Deixa os itens escolhidos com:</p><ul><li>A mesma largura;</li><li>A mesma altura;</li><li>O mesmo tamanho.</li></ul>"},
+  {sel:".grupo-tema select",t:"Tema",x:"<ul><li>Muda as cores do site (Claro, Escuro, Oceano, Ameixa ou Brasa);</li><li>Não altera o que sai na exportação.</li></ul>"},
+  {sel:".dir .abas",t:"Propriedades e Camadas da folha",pos:"esq",x:"<ul><li><b>Propriedades</b> mostra as opções do item escolhido: texto, cores, fundo, borda, giro e o que for específico dele;</li><li><b>Camadas</b> lista todos os itens da folha:<ul><li>O olho esconde;</li><li>O cadeado trava;</li><li>Arrastar muda a ordem (o de cima fica na frente).</li></ul></li></ul>"},
+  {t:"Pronto!",x:"<p>Dicas:</p><ul><li><b>Shift+clique</b> escolhe vários itens;</li><li><b>Ctrl+C</b> e <b>Ctrl+V</b> copiam e colam;</li><li>Lembre de clicar em <b>Salvar</b>.</li></ul><p>Para rever este tutorial, use o botão <b>Tutorial</b> na barra de cima.</p>"}
 ];
 window.PASSOS_TUTORIAL_LAYOUT=PASSOS_TUTORIAL_LAYOUT;
 function abrirTutorialLayout(){if(window.gisTour)window.gisTour.iniciar(PASSOS_TUTORIAL_LAYOUT)}
 function ofertaTutorialLayout(){
   if(hall||!window.gisTour)return;
-  window.gisTour.oferecer("layout",{titulo:"Quer um tutorial do layout?",texto:"Posso mostrar, com balões e destacando cada parte da tela, o que cada ferramenta do layout faz e como montar a folha para imprimir."},abrirTutorialLayout);
+  window.gisTour.oferecer("layout",{titulo:"Quer um tutorial do layout?",texto:"Posso mostrar, com balões e destacando cada parte da tela:<ul><li>O que cada ferramenta do layout faz;</li><li>E como montar a folha para imprimir.</li></ul>"},abrirTutorialLayout);
 }
 $("b-tutorial").onclick=abrirTutorialLayout;
 
@@ -7193,7 +7337,15 @@ if(hall){
 #tur-bal .tur-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px}
 #tur-bal .tur-tit{font-size:18px;font-weight:700;margin:0;color:var(--agua,#1b6ca8)}
 #tur-bal .tur-n{flex:none;font-size:13px;color:var(--tinta-2,#555)}
-#tur-bal .tur-txt{margin:0 0 12px;color:var(--tinta,#222);max-height:calc(100vh - 200px);overflow:auto}
+#tur-bal .tur-txt{margin:0 0 12px;color:var(--tinta,#222);max-height:calc(100vh - 200px);overflow:auto;text-align:justify;text-wrap:pretty}
+#tur-bal .tur-txt p{margin:0 0 6px}
+#tur-bal .tur-txt ul,#tur-bal .tur-txt ol{margin:0 0 6px;padding-left:20px}
+#tur-bal .tur-txt ul{list-style:disc}
+#tur-bal .tur-txt ol{list-style:decimal}
+#tur-bal .tur-txt li{margin:2px 0;padding-left:2px}
+#tur-bal .tur-txt li>ul{margin:3px 0 2px;padding-left:18px;list-style:circle}
+#tur-bal .tur-txt>:last-child{margin-bottom:0}
+#tur-bal .tur-txt .nq{white-space:nowrap}
 #tur-bal .tur-barra{height:4px;border-radius:2px;background:var(--linha,#ccc);margin:0 0 12px;overflow:hidden}
 #tur-bal .tur-barra i{display:block;height:100%;background:var(--agua,#1b6ca8);transition:width .25s ease}
 #tur-bal .tur-bts{display:flex;align-items:center;gap:8px}
@@ -7213,6 +7365,9 @@ if(hall){
 #tur-oferta .tur-caixa{box-sizing:border-box;width:430px;max-width:100%;background:var(--card,#fff);color:var(--tinta,#222);border:2px solid var(--agua,#1b6ca8);border-radius:14px;padding:20px;box-shadow:0 10px 32px rgba(0,0,0,.45)}
 #tur-oferta h2{margin:0 0 8px;font-size:21px;color:var(--agua,#1b6ca8)}
 #tur-oferta p{margin:0 0 10px;font-size:15px;line-height:1.45}
+#tur-oferta .tur-corpo{margin:0 0 10px;font-size:15px;line-height:1.45;text-align:justify}
+#tur-oferta .tur-corpo ul{margin:6px 0 0;padding-left:22px;list-style:disc}
+#tur-oferta .tur-corpo li{margin:2px 0}
 #tur-oferta .tur-peq{font-size:13px;color:var(--tinta-2,#555)}
 #tur-oferta .tur-bts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
 @media (prefers-reduced-motion:reduce){#tur-foco,#tur-bal,#tur-bal .tur-barra i{transition:none}}
@@ -7258,7 +7413,7 @@ function iniciar(passos){
   bal.setAttribute("role","dialog");bal.setAttribute("aria-live","polite");bal.setAttribute("aria-labelledby","tur-tit");
   var cab=el("div","tur-cab"),tit=el("h3","tur-tit");tit.id="tur-tit";var num=el("span","tur-n");
   cab.appendChild(tit);cab.appendChild(num);
-  var txt=el("p","tur-txt"),barra=el("div","tur-barra"),prog=el("i");barra.appendChild(prog);
+  var txt=el("div","tur-txt"),barra=el("div","tur-barra"),prog=el("i");barra.appendChild(prog);
   var bts=el("div","tur-bts"),pula=el("button","tur-btn link","Pular tutorial"),esp=el("span","tur-esp"),
       volta=el("button","tur-btn","Anterior"),avanca=el("button","tur-btn ok","Próximo"),seta=el("span","tur-seta");
   [pula,volta,avanca].forEach(function(b){b.type="button"});
@@ -7297,11 +7452,79 @@ function iniciar(passos){
       else seta.style.top=Math.max(16,Math.min(cy-y-7,bh-30))+"px",seta.style.left="";
     }
   }
+  /* Largura do balão: a cada passo, escolhe (entre MINW e MAXW) a largura em que o texto justificado quebra melhor:
+     sem palavra solta na última linha e sem linhas muito esticadas. O resultado fica guardado por passo. */
+  /* palavras com hífen ou barra ("mostrá-la", "falsa-cor", "Mostrar/ocultar") não podem quebrar no meio da linha */
+  function semQuebra(h){
+    return String(h).split(/(<[^>]+>)/).map(function(t){
+      return t.charAt(0)==="<"?t:t.replace(/[\p{L}\d]+(?:[-\/][\p{L}\d]+)+/gu,'<span class="nq">$&</span>');
+    }).join("");
+  }
+  var MINW=320,MAXW=410,PASSO=2,LIM_ESP=0.5,PESO_ESP=4,LIM_ULT=0.35,PESO_ULT=60,cacheW={};
+  function custoLargura(){
+    var blocos=txt.querySelectorAll("p,li"),custo=0,total=0;
+    for(var b=0;b<blocos.length;b++){
+      var bl=blocos[b],cs=getComputedStyle(bl),pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0;
+      var disp=bl.clientWidth-pl-pr,sp=(parseFloat(cs.fontSize)||15)*0.26,alt=parseFloat(cs.lineHeight)||21;
+      var toks=[],tw=document.createTreeWalker(bl,NodeFilter.SHOW_TEXT,null),n,fimEsp=true;
+      while((n=tw.nextNode())){
+        var t=n.nodeValue;
+        if(n.parentNode.closest("p,li")!==bl){fimEsp=true;continue}
+        var re=/\S+/g,m;
+        while((m=re.exec(t))){
+          var rg=document.createRange();rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);
+          var rs=rg.getClientRects();if(!rs.length)continue;
+          var esp=m.index>0?true:fimEsp,a=rs[0],z=rs[rs.length-1];
+          toks.push({l:a.left,r:a.right,y:(a.top+a.bottom)/2,esp:esp});
+          if(rs.length>1)toks.push({l:z.left,r:z.right,y:(z.top+z.bottom)/2,esp:false}); // palavra que quebra em duas linhas (ex.: depois de "/")
+        }
+        fimEsp=/\s$/.test(t);
+      }
+      var lin=[];
+      toks.forEach(function(k){
+        var u=lin[lin.length-1];
+        if(!u||k.y>u.y+alt*0.5)lin.push({y:k.y,l:k.l,r:k.r,n:1,g:0});
+        else{u.r=Math.max(u.r,k.r);u.n++;if(k.esp)u.g++;u.y=k.y}
+      });
+      total+=lin.length;
+      for(var q=0;q<lin.length-1;q++){
+        var L=lin[q];
+        if(L.g<1){custo+=8;continue} // linha com uma palavra só não dá para justificar
+        var s=((disp-(L.r-L.l))/L.g)/sp; // quanto cada espaço cresce, em "espaços"
+        if(s>LIM_ESP)custo+=(s-LIM_ESP)*(s-LIM_ESP)*PESO_ESP;
+      }
+      if(lin.length>1){
+        var U=lin[lin.length-1],rz=(U.r-U.l)/disp;
+        if(U.n===1)custo+=12;
+        else if(rz<LIM_ULT)custo+=(LIM_ULT-rz)*PESO_ULT;
+      }
+    }
+    return custo+total*0.12;
+  }
+  function ajustaLargura(p,r){
+    var vw=window.innerWidth,teto=Math.min(MAXW,vw-16),piso=Math.min(MINW,vw-16);
+    if(r&&p.pos==="dir")teto=Math.min(teto,vw-24-r.right); // tem de caber ao lado do alvo
+    if(r&&p.pos==="esq")teto=Math.min(teto,r.left-24);
+    if(teto<piso)teto=piso;
+    var k=i+"|"+piso+"|"+teto,w=cacheW[k];
+    if(w==null){
+      var melhor=1e9;w=piso;
+      txt.style.textAlign="left"; // a quebra de linha é a mesma do texto justificado; assim dá para medir o quanto cada linha teria de esticar
+      for(var x=piso;x<=teto;x+=PASSO){
+        bal.style.width=x+"px";
+        var c=custoLargura()+Math.abs(x-350)/60;
+        if(c<melhor-1e-6){melhor=c;w=x}
+      }
+      txt.style.textAlign="";
+      cacheW[k]=w;
+    }
+    bal.style.width=w+"px";
+  }
   function mostra(){
     var p=lista[i],a;
     if(p.antes){try{p.antes()}catch(e){}}
     a=p.sel?alvos(p):[];
-    tit.textContent=p.t||"";txt.innerHTML=p.x||"";
+    tit.textContent=p.t||"";txt.innerHTML=semQuebra(p.x||"");
     num.textContent=(i+1)+" de "+lista.length;prog.style.width=((i+1)/lista.length*100)+"%";
     volta.disabled=i===0;avanca.textContent=i===lista.length-1?"Concluir":"Próximo";
     if(a.length){
@@ -7309,10 +7532,10 @@ function iniciar(passos){
       var r=retangulo(a,p.pad==null?6:p.pad);
       bloq.className="";foco.style.display="block";
       foco.style.left=r.left+"px";foco.style.top=r.top+"px";foco.style.width=r.width+"px";foco.style.height=r.height+"px";
-      posiciona(p,r);
+      ajustaLargura(p,r);posiciona(p,r);
     }else{
       bloq.className="cheio";foco.style.display="none";
-      posiciona(p,null);
+      ajustaLargura(p,null);posiciona(p,null);
     }
     avanca.focus({preventScroll:true});
   }
@@ -7342,7 +7565,7 @@ function oferecer(chave,o,aceitar){
   var ant=document.activeElement,ov=el("div"),cx=el("div","tur-caixa");
   ov.id="tur-oferta";cx.setAttribute("role","dialog");cx.setAttribute("aria-modal","true");cx.setAttribute("aria-labelledby","tur-of-t");
   var h=el("h2",null,o.titulo);h.id="tur-of-t";cx.appendChild(h);
-  var p1=el("p");p1.innerHTML=o.texto;cx.appendChild(p1);
+  var p1=el("div","tur-corpo");p1.innerHTML=o.texto;cx.appendChild(p1);
   cx.appendChild(el("p","tur-peq",o.nota||"Essa pergunta aparece só uma vez. Depois, você pode abrir o tutorial quando quiser pelo botão de ajuda."));
   var bts=el("div","tur-bts"),nao=el("button","tur-btn","Agora não"),sim=el("button","tur-btn ok","Sim, mostrar o tutorial");
   nao.type="button";sim.type="button";bts.appendChild(nao);bts.appendChild(sim);cx.appendChild(bts);ov.appendChild(cx);document.body.appendChild(ov);
@@ -7367,6 +7590,12 @@ window.gisTour={iniciar:iniciar,oferecer:oferecer,ativo:function(){return !!ativ
 #dica-tip{display:none;position:fixed;left:0;top:0;z-index:99000;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));pointer-events:none;background:var(--card,#fff);color:var(--tinta,#222);border:2px solid var(--agua,#1b6ca8);border-radius:10px;padding:9px 12px 10px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:14px;line-height:1.4;text-align:left;font-weight:400;letter-spacing:0;text-transform:none;white-space:normal}
 #dica-tip .dica-t{font-size:15px;font-weight:700;color:var(--agua,#1b6ca8);margin:0 0 3px}
 #dica-tip .dica-x{display:block}
+#dica-tip .dica-x p{margin:0 0 4px}
+#dica-tip .dica-x ul,#dica-tip .dica-x ol{margin:0 0 4px;padding-left:18px;list-style:disc}
+#dica-tip .dica-x ol{list-style:decimal}
+#dica-tip .dica-x li{margin:1px 0}
+#dica-tip .dica-x li>ul{margin:2px 0;list-style:circle}
+#dica-tip .dica-x>:last-child{margin-bottom:0}
 [data-dica]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 [data-dica]:disabled{pointer-events:none}
 @media print{#dica-tip{display:none!important}}
@@ -7417,7 +7646,7 @@ function mostrar(el,toque){
   }
   tip.textContent="";
   var t=document.createElement("div");t.className="dica-t";t.textContent=el.dataset.dicaT||"";
-  var x=document.createElement("span");x.className="dica-x";x.innerHTML=el.dataset.dica||"";
+  var x=document.createElement("div");x.className="dica-x";x.innerHTML=el.dataset.dica||"";
   tip.appendChild(t);tip.appendChild(x);
   tip.style.display="block";
   var r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,vw=window.innerWidth,vh=window.innerHeight,m=8;

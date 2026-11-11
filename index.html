@@ -15,9 +15,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4leaflet/1.0.2/proj4leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geographiclib-geodesic@2.0.0/geographiclib-geodesic.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/georaster@1.6.0/dist/georaster.browser.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/georaster-layer-for-leaflet@3.10.0/dist/georaster-layer-for-leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/shpjs@6.2.0/dist/shp.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js"></script>
 <style>
@@ -25,6 +27,7 @@
   --agua:#1e7a4c; --agua-claro:#e6ece0; --mar:#dcebf6; --sol:#f2a33a;
   --papel:#f0eee7; --card:#faf9f5; --tinta:#25302a; --tinta-2:#5d665f; --linha:#d8d5ca;
   --bg-campo:#fff; --bg-suave:#f5f5f5; --bg-hover:#e4e4e4; --borda:#b0b0b0; --borda-2:#8a8a8a;
+  --accent:var(--agua); --accent-dark:color-mix(in srgb,var(--agua) 75%,#000); /* tema claro: antes só existiam nos temas escuros e o botão primário dos diálogos ficava transparente */
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
@@ -117,6 +120,8 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 .menu-ctx button:disabled{opacity:.4;cursor:default}
 .menu-ctx button:disabled:hover{background:none}
 .menu-ctx .perigo{color:#c0392b}
+.menu-ctx[data-tut]{min-width:0;width:270px}
+.menu-ctx[data-tut] button{white-space:normal}
 .menu-ctx hr{border:0;border-top:2px solid var(--linha);margin:4px 2px}
 #dlg{position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:20px}
 .dlg-box{background:var(--card);border:2px solid var(--linha);border-radius:14px;padding:20px;max-width:440px;width:100%}
@@ -257,9 +262,13 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 #tab-corpo th .th-in{display:flex;align-items:center;gap:6px}
 .b.active,.b.active:hover{background:var(--agua);border-color:var(--agua);color:#fff}
 .b.active svg{stroke:#fff}
-#fundo-row{display:flex;align-items:center;gap:6px;padding:6px 8px;margin:0 0 8px;border:1px solid var(--linha);border-radius:8px;background:var(--bg-suave);font-size:13px;color:var(--tinta)}
+#fundo-row{cursor:default;margin-bottom:8px}
 #fundo-row[hidden]{display:none}
-#fundo-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fundo-row{background:var(--bg-hover);border-color:var(--borda)}
+#fundo-row .sw-fundo{background:linear-gradient(135deg,#9ec9e8 50%,#b9d89a 50%)}
+#fundo-row .ol:hover{background:var(--agua-claro)}
+#fundo-row{cursor:pointer}
+#fundo-row.sel{border-color:var(--agua);background:var(--agua-claro)}
 .b{flex-shrink:0}
 .b:disabled{opacity:.45;cursor:default}
 .b:disabled:hover{background:transparent;border-color:transparent}
@@ -284,6 +293,8 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 #lp-titulo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .lp-x{border:0;background:rgba(255,255,255,.2);color:#fff;width:34px;height:34px;border-radius:6px;font-size:18px;line-height:1;cursor:pointer}
 .lp-x:hover{background:rgba(255,255,255,.4)}
+.lp-ajuda{display:inline-flex;align-items:center;justify-content:center;padding:0}
+.lp-ajuda svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .lp-abas{display:flex;gap:4px;padding:8px 10px 0;border-bottom:2px solid var(--linha)}
 .lp-aba{border:2px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;padding:8px 14px;font-weight:700;color:var(--tinta-2);margin-bottom:-2px}
 .lp-aba[aria-selected="true"]{background:var(--card);border-color:var(--linha);color:var(--agua);border-bottom:2px solid var(--card)}
@@ -295,6 +306,8 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 .lp-linha>label{flex:0 0 42%}
 .lp-linha input[type=color]{width:56px;height:38px;padding:2px;border:2px solid var(--linha);border-radius:6px;background:var(--bg-campo);cursor:pointer}
 .lp-linha input[type=number],.lp-linha select{font:inherit;padding:6px 8px;border:2px solid var(--linha);border-radius:8px;background:var(--bg-campo);color:var(--tinta);min-width:0}
+/* Todas as caixas de número da Simbologia e dos Rótulos têm o mesmo tamanho (o navegador dimensiona cada uma pelo min/max/step) */
+.lp-linha input[type=number]{box-sizing:border-box;width:110px;flex:none}
 .lp-linha input[type=range]{flex:1;min-width:0}
 .lp-linha output{min-width:3.4em;text-align:right}
 .lp-prev{width:100%;height:60px;border-radius:8px;background:var(--mar);display:flex;align-items:center;justify-content:center;margin:0 0 12px}
@@ -316,9 +329,22 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 .lp-chk input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--agua)}
 .rot-sub{margin:4px 0 10px;padding-top:12px;border-top:2px solid var(--linha);font-size:15px;font-weight:700;color:var(--agua)}
 .rot-gc>.rot-sub:first-child{border-top:0;padding-top:0}
+.rot-grupo[hidden]{display:none}
+.rot-inf{position:relative;display:inline-flex;flex:none}
+.lp-linha .rot-inf>input[type=text]{font:inherit;padding:6px 8px;border:2px solid var(--linha);border-radius:8px;background:var(--bg-campo);color:var(--tinta);min-width:0;box-sizing:border-box;width:110px;flex:none}
+/* setas no mesmo lugar/aparência das nativas dos campos de número: só aparecem com o mouse em cima ou com o campo ativo */
+.rot-sp{position:absolute;right:10px;top:2px;bottom:2px;width:15px;display:none;flex-direction:column;justify-content:center;align-items:center;gap:2px}
+.rot-inf:hover>.rot-sp,.rot-inf:focus-within>.rot-sp{display:flex}
+.rot-sp button{display:block;width:15px;height:7px;margin:0;padding:0;border:0;background:transparent;cursor:default;position:relative}
+.rot-sp button::before{content:"";position:absolute;left:50%;top:50%;margin:-2.5px 0 0 -4px;border:4px solid transparent}
+.rot-sp button[data-rot-passo="1"]::before{border-bottom:4.5px solid #7d7d7d;border-top:0}
+.rot-sp button[data-rot-passo="-1"]::before{border-top:4.5px solid #7d7d7d;border-bottom:0}
+.rot-sp button:hover::before{filter:brightness(.4)}
 @media (prefers-reduced-motion:reduce){.rot-av .caret{transition:none}}
 .lp-rodape{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:2px solid var(--linha);background:var(--papel)}
 .lp-rodape .mini{padding:8px 16px;font-size:16px}
+.lp-rodape .mini.ok{background:var(--agua);border-color:var(--agua);color:var(--papel);font-weight:700}
+.lp-rodape .mini.ok:hover{filter:brightness(1.1)}
 @media (max-width:640px){.lp-linha{flex-wrap:wrap}.lp-linha>label{flex:1 0 100%}}
 .ramp-trigger{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font:inherit;padding:5px 8px;border:2px solid var(--linha);border-radius:8px;background:var(--bg-campo);color:var(--tinta);cursor:pointer;text-align:left}
 .ramp-swatch{width:56px;height:16px;flex:none;border:1px solid rgba(0,0,0,.25);border-radius:2px}
@@ -496,7 +522,7 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
   }
   #unsaved-badge.show { display:inline-block; }
 
-  /* ---------- Arrastar e soltar arquivos (.zip, .gpkg, .tif/.tiff) para importar dados ---------- */
+  /* ---------- Arrastar e soltar arquivos (.zip, .kml/.kmz, .csv/.xlsx, .gpkg, .tif/.tiff) para importar dados ---------- */
   #file-drop-overlay {
     display:none;
     position:fixed; inset:0;
@@ -1668,7 +1694,9 @@ html[data-tema] table#attr-table tr.feat-selected td{background:var(--gj-amber)}
 html[data-tema] table#attr-table tr.feat-selected.row-selected td{background:var(--gj-amber)}
 html[data-tema] table#attr-table td.id-cell:hover .cell-view{background:var(--bg-suave)}
 html[data-tema] #unsaved-badge{background:var(--gj-amber)}
-html[data-tema] #modal-actions button{background:var(--bg-suave)}
+html[data-tema] #modal-actions button:not(.primary){background:var(--bg-suave)}
+html[data-tema] #modal-actions button.primary{background:var(--agua);border-color:var(--agua);color:var(--papel);font-weight:700}
+html[data-tema] #modal-actions button.primary:hover{filter:brightness(1.1)}
 html[data-tema] .layout-manager-row:hover{background:var(--bg-suave)}
 html[data-tema] .welcome-thumb{background:var(--bg-campo) repeating-conic-gradient(var(--bg-suave) 0% 25%, var(--bg-campo) 0% 50%) 0 0/14px 14px}
 html[data-tema] #unexported-changes-warning{background:var(--gj-red)}
@@ -1694,19 +1722,33 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
 .cam .ol,.grp .ol{border-radius:6px;padding:3px}
 .cam .ol:hover,.grp .ol:hover{background:var(--agua-claro)}
 
+/* cor da régua: acompanha o destaque (--agua) do tema escolhido; para fixar outra cor num tema, é só redefinir --regua nele */
+:root{--regua:var(--agua);--regua-texto:#fff}
+html[data-tema]{--regua-texto:var(--papel)}
 /* desenho e régua: vértices maiores (cor original) */
 .gj-vertex{background:#fff;border:3px solid #e6194b;border-radius:50%;box-shadow:0 0 0 4px rgba(230,25,75,.25);cursor:pointer;transition:transform .1s}
 .gj-vertex:hover{transform:scale(1.35);background:#e6194b}
 .leaflet-draw-tooltip{background:rgba(25,25,25,.92);border:0;border-radius:6px;color:#fff;font-size:13px;padding:6px 10px}
 .leaflet-draw-tooltip:before{border-right-color:rgba(25,25,25,.92)}
-.gj-seg-tip{background:#fff;border:2px solid #e6194b;border-radius:10px;color:#222;font:700 12px/1 "Atkinson Hyperlegible",system-ui,sans-serif;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.gj-seg-tip{background:#fff;border:2px solid var(--regua);border-radius:10px;color:#222;font:700 12px/1 "Atkinson Hyperlegible",system-ui,sans-serif;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .gj-seg-tip:before{display:none}
-#res-regua{min-width:210px;padding:10px 14px 11px;border:0;border-left:5px solid #e6194b;border-radius:10px;background:var(--bg-campo);color:var(--tinta);box-shadow:0 4px 14px rgba(0,0,0,.28);font-size:15px}
-#res-regua .rr-cab{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#e6194b;margin-bottom:6px}
+#res-regua{min-width:210px;padding:10px 14px 11px;border:0;border-left:5px solid var(--regua);border-radius:10px;background:var(--bg-campo);color:var(--tinta);box-shadow:0 4px 14px rgba(0,0,0,.28);font-size:15px}
+#res-regua .rr-cab{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--regua);margin-bottom:6px}
 #res-regua .rr-x{border:0;background:none;color:var(--tinta-2);cursor:pointer;font-size:17px;line-height:1;padding:0 0 0 12px}
 #res-regua .rr-x:hover{color:var(--tinta)}
 #res-regua .rr-lin{display:flex;justify-content:space-between;gap:18px;padding:1px 0}
 #res-regua .rr-lin b{font-variant-numeric:tabular-nums}
+#res-regua{max-width:min(340px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto}
+#res-regua .rr-modos{display:flex;gap:4px;margin:0 0 8px}
+#res-regua .rr-modos button{flex:1;border:2px solid var(--linha);border-radius:6px;background:var(--bg-campo);color:var(--tinta);font:inherit;font-size:13px;font-weight:700;padding:3px 8px;cursor:pointer}
+#res-regua .rr-modos button.on{background:var(--regua);border-color:var(--regua);color:var(--regua-texto)}
+#res-regua .rr-dica{font-size:13px;line-height:1.35;color:var(--tinta-2);max-width:270px}
+#res-regua .rr-sub{font-size:13px;color:var(--tinta-2);margin:0 0 5px;word-break:break-word}
+#res-regua .rr-sub b{color:var(--tinta)}
+#res-regua .rr-lin.sec{font-size:13px;color:var(--tinta-2)}
+#res-regua .rr-lin.sec b{font-weight:600;color:var(--tinta)}
+#res-regua .rr-lin:not(.sec)+.rr-lin.sec{margin-top:5px;padding-top:5px;border-top:1px solid var(--linha)}
+#res-regua .rr-nota{font-size:12px;line-height:1.3;color:var(--tinta-2);margin-top:7px;max-width:270px}
 </style>
 <style id="img-fill-css">
 /* ---- Preenchimento com imagem: bloco do painel e editor de posição ---- */
@@ -1769,6 +1811,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
   <symbol id="i-refazer" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11H10a5 5 0 000 10h4"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></symbol>
   <symbol id="i-regua" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v3M10 8v4M14 8v3M18 8v4"/></symbol>
+  <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2.9-1.2 1.8"/><path d="M12 17.2v.01"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path d="M3 2l12 6-5 2-2 5z"/><circle cx="17" cy="17" r="5.5"/><path d="M17 14.9v.01M17 17.2v2.4"/></symbol>
   <symbol id="i-selec" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></symbol>
   <symbol id="i-tabela" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 10h18M3 15h18M9 5v14"/></symbol>
@@ -1835,7 +1878,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
   <div class="barra">
     <div class="grupo">
       <button class="b" data-ir="inicio"><svg><use href="#i-home"/></svg>Início</button>
-      <button class="b" id="b-abrir" title="Abrir um arquivo .zip (shapefile, projeto ou layout), .gpkg ou .tif"><svg><use href="#i-abrir"/></svg>Abrir</button>
+      <button class="b" id="b-abrir" title="Abrir um arquivo .zip (shapefile, projeto ou layout), .kml/.kmz, planilha (.csv/.txt/.xlsx/.ods), .gpkg ou .tif"><svg><use href="#i-abrir"/></svg>Abrir</button>
       <button class="b" id="salvar" title="Salvar o mapa"><svg><use href="#i-salvar"/></svg>Salvar</button>
       <button class="b dest" id="baixar" disabled title="Exportar o projeto em um arquivo .zip (se houver layouts, baixa também um .zip só com eles)"><svg><use href="#i-zip"/></svg>Exportar zip</button>
       <button class="b dest" id="b-layout" title="Montar o layout para imprimir"><svg><use href="#i-layout"/></svg>Layout</button>
@@ -1847,7 +1890,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
       <button class="b" id="b-refazer" disabled title="Refazer (Ctrl+Y)"><svg><use href="#i-refazer"/></svg>Refazer</button>
     </div>
     <div class="grupo">
-      <button class="b" id="b-regua" disabled title="Medir distância"><svg><use href="#i-regua"/></svg>Régua</button>
+      <button class="b" id="b-regua" disabled title="Medir distâncias e feições"><svg><use href="#i-regua"/></svg>Régua</button>
       <button class="b" id="b-tabela" title="Tabela de atributos da camada ativa"><svg><use href="#i-tabela"/></svg>Tabela de atributos</button>
       <button class="b" id="b-calc" title="Calculadora de campo: cria ou atualiza um campo com uma expressão"><svg><use href="#i-calc"/></svg>Calcular</button>
       <button class="b" id="b-proj" aria-pressed="false" title="Projeções: mostrar ou esconder as opções de projeção do mapa"><svg><use href="#i-globo"/></svg>Projeções</button>
@@ -1860,7 +1903,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
       <button class="b" id="b-remover" title="Remover as feições selecionadas"><svg><use href="#i-x"/></svg>Remover feição</button>
     </div>
   </div>
-  <input type="file" id="arq" accept=".zip,.gpkg,.tif,.tiff,application/zip,application/x-zip-compressed" multiple style="display:none">
+  <input type="file" id="arq" accept=".zip,.kml,.kmz,.csv,.tsv,.txt,.xlsx,.xls,.ods,.gpkg,.tif,.tiff,application/zip,application/x-zip-compressed,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/csv,text/plain,application/vnd.oasis.opendocument.spreadsheet,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple style="display:none">
     <div class="area">
     <aside class="camadas">
       <h2>Camadas</h2>
@@ -1868,7 +1911,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
         <button class="mini" id="add-cam"><svg><use href="#i-camada"/></svg>Adicionar</button>
         <button class="mini perigo" id="rem-cam" disabled><svg><use href="#i-lixo"/></svg>Remover</button>
       </div>
-      <div id="fundo-row" hidden><span id="fundo-nome"></span><button class="mini" id="fundo-vis" type="button">Ocultar</button><button class="mini perigo" id="fundo-x" type="button" aria-label="Remover o mapa de fundo">✕</button></div>
+      <div id="fundo-row" class="cam" hidden><button class="ol" id="fundo-vis" type="button"><svg><use href="#i-olho"/></svg></button><span class="sw sw-fundo" aria-hidden="true"></span><span class="nome" id="fundo-nome"></span></div>
       <div id="lista-cam"><p class="vazio">Nenhuma camada ainda.</p></div>
     </aside>
     <div class="tela">
@@ -1909,7 +1952,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
 <div id="menu-ctx" class="menu-ctx" role="menu" hidden></div>
 <div id="lp" hidden>
   <div id="lp-janela" role="dialog" aria-modal="false" aria-labelledby="lp-titulo">
-    <div id="lp-barra"><span id="lp-titulo">Propriedades da camada</span><button type="button" class="lp-x" id="lp-x" aria-label="Fechar">✕</button></div>
+    <div id="lp-barra"><span id="lp-titulo">Propriedades da camada</span><button type="button" class="lp-x lp-ajuda" id="lp-ajuda" title="Tutorial das Propriedades: explica cada aba com balões" aria-label="Tutorial das Propriedades"><svg aria-hidden="true"><use href="#i-ajuda"/></svg></button><button type="button" class="lp-x" id="lp-x" aria-label="Fechar">✕</button></div>
     <div class="lp-abas" role="tablist">
       <button type="button" class="lp-aba" role="tab" id="aba-info" data-aba="info" aria-selected="false" aria-controls="lp-info">Informação</button>
       <button type="button" class="lp-aba" role="tab" id="aba-simb" data-aba="simb" aria-selected="true" aria-controls="lp-simb">Simbologia</button>
@@ -2179,8 +2222,7 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
     </div>
     <div class="lp-rodape">
       <button type="button" class="mini" id="lp-cancelar">Cancelar</button>
-      <button type="button" class="mini" id="lp-aplicar">Aplicar</button>
-      <button type="button" class="mini ok" id="lp-ok">OK</button>
+      <button type="button" class="mini ok" id="lp-aplicar">Aplicar</button>
     </div>
   </div>
 </div>
@@ -2239,10 +2281,61 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
 <div id="modal-overlay"><div id="modal-box"><div id="modal-title"></div><div id="modal-body"></div><div id="modal-actions"><button id="modal-cancel">Cancelar</button><button class="primary" id="modal-confirm">Aplicar</button></div></div></div>
 <div id="dlg" hidden></div>
 <div id="aviso-t" role="status" hidden></div>
-<div id="drop-ov" hidden><div class="drop-box"><b>Solte o(s) arquivo(s) aqui</b><small>Arquivos .zip (shapefile, projeto ou layout do SigJr), .gpkg ou .tif/.tiff</small></div></div>
+<div id="drop-ov" hidden><div class="drop-box"><b>Solte o(s) arquivo(s) aqui</b><small>Arquivos .zip (shapefile, projeto ou layout do SigJr), .kml/.kmz, planilhas .csv/.txt/.xlsx/.xls/.ods (com colunas de latitude e longitude), .gpkg ou .tif/.tiff</small></div></div>
 
 <script>
 (function(){
+
+  /* ---------- Medidas geodésicas no elipsoide WGS84 (GeographicLib, Karney 2013) ----------
+     É o mesmo algoritmo que o QGIS usa em $area, $length e $perimeter com elipsoide. As coordenadas das feições
+     estão em graus (SIRGAS 2000 e WGS84 diferem menos de 0,1 mm no semieixo menor; para área é desprezível). */
+  var GEOD=null,geodAvisou=false;
+  function geod(){
+    if(!GEOD&&window.geodesic&&window.geodesic.Geodesic)GEOD=window.geodesic.Geodesic.WGS84;
+    if(!GEOD&&!geodAvisou){geodAvisou=true;aviso("A biblioteca de cálculo geodésico não carregou — verifique sua conexão com a internet.",5000)}
+    return GEOD;
+  }
+  // Anel [[lng,lat],...] → { a: área em m² (sempre ≥ 0, independe do sentido), p: perímetro em m }
+  function geodAnel(pts){
+    var g=geod();if(!g)throw new Error("geodesic indisponível");
+    var n=pts.length;
+    if(n>1&&pts[0][0]===pts[n-1][0]&&pts[0][1]===pts[n-1][1])n--; // o último ponto repete o primeiro
+    var pa=g.Polygon(false);
+    for(var i=0;i<n;i++)pa.AddPoint(pts[i][1],pts[i][0]);
+    var r=pa.Compute(false,true);
+    return{a:Math.abs(r.area),p:r.perimeter};
+  }
+  // Linha [[lng,lat],...] → comprimento em metros
+  function geodLinha(pts){
+    var g=geod();if(!g)throw new Error("geodesic indisponível");
+    var pl=g.Polygon(true);
+    for(var i=0;i<pts.length;i++)pl.AddPoint(pts[i][1],pts[i][0]);
+    return pl.Compute(false,true).perimeter;
+  }
+  // Geometria de polígono → { a: área (anel externo menos buracos), p: perímetro (soma de todos os anéis, buracos incluídos) }
+  function geodPolis(g){
+    var s={a:0,p:0},polis;
+    if(!g)return s;
+    if(g.type==="Polygon")polis=[g.coordinates];
+    else if(g.type==="MultiPolygon")polis=g.coordinates;
+    else if(g.type==="GeometryCollection"){g.geometries.forEach(function(x){var r=geodPolis(x);s.a+=r.a;s.p+=r.p});return s}
+    else return s;
+    polis.forEach(function(poli){poli.forEach(function(anel,i){
+      var r=geodAnel(anel);
+      s.p+=r.p;if(i===0)s.a+=r.a;else s.a-=r.a;
+    })});
+    return s;
+  }
+  // Geometria de linha → comprimento em m (soma das partes)
+  function geodLinhas(g){
+    if(!g)return 0;
+    if(g.type==="LineString")return geodLinha(g.coordinates);
+    if(g.type==="MultiLineString")return g.coordinates.reduce(function(t,l){return t+geodLinha(l)},0);
+    if(g.type==="GeometryCollection")return g.geometries.reduce(function(t,x){return t+geodLinhas(x)},0);
+    return 0;
+  }
+  // Distância geodésica entre dois L.LatLng (a régua cai de volta para o cálculo esférico se a biblioteca não carregou)
+  function geodDist(a,b){var g=geod();return g?g.Inverse(a.lat,a.lng,b.lat,b.lng).s12:map.distance(a,b)}
 
   /* ---------- Persistência: dados no IndexedDB, lista de mapas (com miniatura) no localStorage ---------- */
 var naoExportado=false; // há mudanças feitas depois da última exportação (.zip), abertura ou criação do mapa
@@ -2751,7 +2844,7 @@ function excluirMapa(id){
         if(desenho&&desenho.h&&!medindo){concluirDesenho(e);return}
         if(!medindo)return;
         var coords=e.layer.getLatLngs().map(function(p){return[p.lng,p.lat]});
-        var km=turf.length(turf.lineString(coords),{units:"kilometers"});
+        var km=geodLinha(coords)/1000;
         var r=byId("res-regua");r.classList.add("show");
         r.innerHTML="<strong>Distância medida:</strong> "+(km<1?(km*1000).toFixed(1)+" m":km.toFixed(3)+" km");
         pararRegua();
@@ -2788,9 +2881,9 @@ function excluirMapa(id){
 
   // ---- Tipos de preenchimento / traço / união (nomes e valores iguais aos do index) ----
   var FILL_STYLE_OPTIONS=[
+    {value:"none",label:"Sem pincel",pattern:"none"},
     {value:"solid",label:"Sólido",pattern:"solid"},
     {value:"image",label:"Imagem…",pattern:"image",soSimples:true},
-    {value:"none",label:"Sem pincel",pattern:"none"},
     {value:"horizontal",label:"Horizontal",pattern:"horizontal"},
     {value:"vertical",label:"Vertical",pattern:"vertical"},
     {value:"cross",label:"Cruz",pattern:"cross"},
@@ -2806,8 +2899,8 @@ function excluirMapa(id){
     {value:"dense7",label:"Denso 7",pattern:"dense7"}
   ];
   var LINE_STYLE_OPTIONS=[
-    {value:"solid",label:"Linha sólida",dash:"none"},
     {value:"none",label:"Sem linha",dash:"blank"},
+    {value:"solid",label:"Linha sólida",dash:"none"},
     {value:"dash",label:"Linha tracejada",dash:"6,4"},
     {value:"dot",label:"Linha pontilhada",dash:"1,3"},
     {value:"dashdot",label:"Linha com traço + ponto",dash:"6,3,1,3"},
@@ -2819,9 +2912,9 @@ function excluirMapa(id){
     {value:"round",label:"Arredondado"}
   ];
   var ESTILO_DD={
-    fill:{opts:FILL_STYLE_OPTIONS,pop:"style-list-popover",key:"fillStyle"},
-    stroke:{opts:LINE_STYLE_OPTIONS,pop:"line-style-list-popover",key:"strokeStyle"},
-    join:{opts:JOIN_STYLE_OPTIONS,pop:"line-style-list-popover",key:"joinStyle"}
+    fill:{opts:FILL_STYLE_OPTIONS,pop:"style-list-popover",key:"fillStyle",def:"solid"},
+    stroke:{opts:LINE_STYLE_OPTIONS,pop:"line-style-list-popover",key:"strokeStyle",def:"solid"},
+    join:{opts:JOIN_STYLE_OPTIONS,pop:"line-style-list-popover",key:"joinStyle",def:"bevel"}
   };
   // Cobertura (fração pintada) de cada trama "Denso N", como nos pincéis do Qt/QGIS.
   var DENSE_COV={dense1:.94,dense2:.88,dense3:.63,dense4:.5,dense5:.375,dense6:.12,dense7:.06};
@@ -3023,7 +3116,7 @@ function excluirMapa(id){
   // ---- Seletores (dropdowns) — usados na aba "Símbolo simples" (prefixo "lp-") e no símbolo-base de Categorizado/Graduado ("lp-b-") ----
   function fecharDDs(){["style-list-popover","line-style-list-popover"].forEach(function(i){var p=byId(i);if(p)p.classList.remove("show")})}
   function pintarDD(pfx,kind,value){
-    var d=ESTILO_DD[kind],o=d.opts.filter(function(x){return x.value===value})[0]||d.opts[0];
+    var d=ESTILO_DD[kind],o=d.opts.filter(function(x){return x.value===value})[0]||d.opts.filter(function(x){return x.value===d.def})[0]||d.opts[0];
     byId(pfx+kind+"-lb").textContent=o.label;
     var pv=byId(pfx+kind+"-pv");
     if(kind==="fill")applyFillPatternToEl(pv,o.pattern);
@@ -3037,7 +3130,8 @@ function excluirMapa(id){
   }
   function abrirDD(pfx,kind,alvo,onPick){
     var d=ESTILO_DD[kind],dd=byId(pfx+kind+"-dd"),pop=byId(d.pop),atual=alvo()[d.key];
-    fecharDDs();pop.innerHTML="";
+    if(pop.classList.contains("show")&&pop._dd===dd){fecharDDs();return} // segundo clique no mesmo seletor fecha
+    fecharDDs();pop.innerHTML="";pop._dd=dd;
     d.opts.filter(function(o){return!(o.soSimples&&pfx!=="lp-")}).forEach(function(o){
       var row=h("div","style-list-row"+(o.value===atual?" selected":""));
       row.setAttribute("role","option");
@@ -3200,7 +3294,7 @@ function excluirMapa(id){
     }
   }
   function camadaAtiva(){return camadas.filter(function(c){return c.id===ativaId})[0]||null}
-  function camadaPorId(id){return camadas.filter(function(c){return c.id===id})[0]||null}
+  function camadaPorId(id){if(tutDemo&&id===tutDemo.id)return tutDemo;return camadas.filter(function(c){return c.id===id})[0]||null}
   function grupoPor(id){return grupos.filter(function(g){return g.id===id})[0]||null}
   function nomeUnico(n){var b=n,k=2;while(camadas.some(function(c){return c.name===n}))n=b+" ("+(k++)+")";return n}
   function normalizar(g){
@@ -3217,6 +3311,59 @@ function excluirMapa(id){
   const labelAnchors = new Map(); // layerId -> marcadores/linhas auxiliares
   var forceShowHiddenLabels=false;
   function labelToolActive(){return false} // ferramentas de mover/fixar rótulo ficaram de fora do plano
+  // ---- Formato numérico dos rótulos ----
+  // Um campo é "numérico" quando todos os valores preenchidos são números (ou textos que são
+  // só um número simples, com ponto decimal e sem zero à esquerda: "1234.5" sim; "00123" e "1.234,5" não,
+  // pois parecem códigos/textos). Colunas vazias não contam como numéricas.
+  function valorNumericoRot(v){
+    if(typeof v==="number")return isFinite(v);
+    return typeof v==="string"&&/^-?(0|[1-9]\d*)(\.\d+)?$/.test(v.trim());
+  }
+  function campoEhNumerico(gj,campo){
+    if(!gj||!gj.features||!campo)return false;
+    var achou=false;
+    for(var i=0;i<gj.features.length;i++){
+      var f=gj.features[i],v=f&&f.properties?f.properties[campo]:undefined;
+      if(v===undefined||v===null||v==="")continue;
+      if(!valorNumericoRot(v))return false;
+      achou=true;
+    }
+    return achou;
+  }
+  // Escreve um número do jeito pedido. Trabalha com o TEXTO do número (sem contas de ponto flutuante),
+  // então não perde dígitos e o arredondamento é o de escola (metade para longe do zero: 1,005 -> 1,01).
+  //   dec = nº de casas (completa com zeros / arredonda) ou null = ilimitado (todas as casas).
+  //   br  = true: 1.234.567,89 · false: 1234567.89 (sem separador de milhar, ponto decimal).
+  function expandirExpRot(str){ // "1.5e-7" -> "0.00000015"
+    var m=/^(\d+)(?:\.(\d+))?e([+-]?\d+)$/i.exec(str);if(!m)return str;
+    var dig=m[1]+(m[2]||""),pos=m[1].length+parseInt(m[3],10);
+    if(pos<=0)return "0."+new Array(1-pos).join("0")+dig;
+    if(pos>=dig.length)return dig+new Array(pos-dig.length+1).join("0");
+    return dig.slice(0,pos)+"."+dig.slice(pos);
+  }
+  function somaUmRot(d){ // "1299" -> "1300"
+    var a=d.split(""),k=a.length-1;
+    while(k>=0){if(a[k]==="9"){a[k]="0";k--}else{a[k]=String(+a[k]+1);return a.join("")}}
+    return "1"+a.join("");
+  }
+  function formatarNumero(v,dec,br){
+    var n=typeof v==="number"?v:Number(String(v).trim());
+    if(!isFinite(n))return String(v);
+    var str=typeof v==="string"?v.trim():String(n),neg=str.charAt(0)==="-";
+    if(neg)str=str.slice(1);
+    var pt=expandirExpRot(str).split("."),inteiro=pt[0],frac=pt[1]||"";
+    if(dec!=null){
+      dec=Math.max(0,Math.min(20,Math.round(+dec)||0));
+      var sobra=frac.length>dec?frac.charAt(dec):"0",dg=inteiro+(frac.length>dec?frac.slice(0,dec):frac+new Array(dec-frac.length+1).join("0"));
+      if(sobra>="5")dg=somaUmRot(dg);
+      while(dg.length<=dec)dg="0"+dg;
+      inteiro=dg.slice(0,dg.length-dec);frac=dg.slice(dg.length-dec);
+    }
+    inteiro=inteiro.replace(/^0+(?=\d)/,"");
+    var sinal=neg&&/[1-9]/.test(inteiro+frac)?"-":"";
+    if(br)inteiro=inteiro.replace(/\B(?=(\d{3})+(?!\d))/g,".");
+    return sinal+inteiro+(frac?(br?",":".")+frac:"");
+  }
 const POINT_ANCHOR_TO_DIRECTION = {
         center:      { direction: 'center', dx: 0,  dy: 0  },
         top:         { direction: 'top',    dx: 0,  dy: 0  },
@@ -3241,6 +3388,10 @@ const POINT_ANCHOR_TO_DIRECTION = {
           letterSpacing: 0, wordSpacing: 0,
           wrapEnabled: false, wrapLength: 15,
           align: 'left',
+          // Formato numérico (só vale se o campo do rótulo for numérico):
+          // br = padrão brasileiro (ponto a cada 3 dígitos, vírgula nos decimais);
+          // decimals = nº de casas (arredonda); null = ilimitado (mostra todas as casas). Os dois funcionam separados.
+          numFmt: { br: false, decimals: null },
           buffer: { enabled: false, size: 1, color: '#ffffff', opacity: 100 },
           background: { enabled: false, color: '#ffffff', padX: 1, padY: 1, radiusX: 0, radiusY: 0, opacity: 100 },
           // Sombra (Etapa 8): deslocamento X/Y, raio de desfoque, cor e opacidade —
@@ -3308,6 +3459,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
           delete layer.labeling.shadow.offsetY;
         }
         if (!layer.labeling.callout) layer.labeling.callout = d.callout;
+        if (!layer.labeling.numFmt) layer.labeling.numFmt = d.numFmt;
+        // Migração: versão anterior guardava { enabled, decimals } (as casas só valiam com o padrão brasileiro ligado)
+        if (layer.labeling.numFmt.enabled !== undefined) {
+          const nf = layer.labeling.numFmt, antigo = !!nf.enabled;
+          layer.labeling.numFmt = { br: antigo, decimals: antigo && typeof nf.decimals === 'number' ? nf.decimals : null };
+        }
+        if (layer.labeling.numFmt.decimals === undefined) layer.labeling.numFmt.decimals = null;
         if (!layer.labeling.perFeature) layer.labeling.perFeature = {};
         return layer.labeling;
       }
@@ -3455,7 +3613,49 @@ const POINT_ANCHOR_TO_DIRECTION = {
           return null;
         }
       }
+      // Ponto do rótulo de um polígono: o CENTRO DA ÁREA (centro de massa de cada parte, ponderado pela área),
+      // e não a média dos vértices (turf.centroid), que é puxada para onde o contorno tem mais detalhe
+      // (litoral recortado, divisas) e deixava o rótulo fora do centro. Se o centro cair fora da feição
+      // (forma em "L", em "C", partes separadas por mar), o rótulo vai para o meio do trecho mais largo
+      // da feição na altura do centro, para ficar sempre em cima dela.
+      function pontoDentroPorLinhaRot(polys, y) {
+        const xs = [];
+        polys.forEach(function (p) {
+          p.forEach(function (r) {
+            for (let i = 0; i < r.length - 1; i++) {
+              const a = r[i], b = r[i + 1];
+              if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+            }
+          });
+        });
+        xs.sort(function (u, v) { return u - v; });
+        let best = null, w = 0;
+        for (let i = 0; i + 1 < xs.length; i += 2) {
+          const d = xs[i + 1] - xs[i];
+          if (d > w) { w = d; best = [(xs[i] + xs[i + 1]) / 2, y]; }
+        }
+        return best;
+      }
       function polygonCentroid(feature) {
+        try {
+          const g = feature.geometry;
+          const polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+          let sx = 0, sy = 0, sa = 0;
+          polys.forEach(function (p) {
+            try {
+              const pf = turf.polygon(p), a = turf.area(pf), c = turf.centerOfMass(pf).geometry.coordinates;
+              if (a > 0 && isFinite(c[0]) && isFinite(c[1])) { sx += c[0] * a; sy += c[1] * a; sa += a; }
+            } catch (e) { /* parte inválida: ignora */ }
+          });
+          if (sa > 0) {
+            let x = sx / sa, y = sy / sa;
+            if (!turf.booleanPointInPolygon(turf.point([x, y]), feature)) {
+              const q = pontoDentroPorLinhaRot(polys, y) || turf.pointOnFeature(feature).geometry.coordinates;
+              x = q[0]; y = q[1];
+            }
+            return L.latLng(y, x);
+          }
+        } catch (e) { /* cai no cálculo simples abaixo */ }
         try {
           const c = turf.centroid(feature);
           return L.latLng(c.geometry.coordinates[1], c.geometry.coordinates[0]);
@@ -3497,6 +3697,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
         const withinZoomRange = !rendering || !rendering.scaleVisibilityEnabled ||
           (currentZoom >= rendering.zoomMin && currentZoom <= rendering.zoomMax);
         const shouldLabel = labeling && labeling.enabled && labeling.field && withinZoomRange;
+        // Formato numérico só vale se o campo escolhido for mesmo numérico (e só mexe no texto se algo foi configurado)
+        const fmtNumBR = !!(shouldLabel && labeling.numFmt && (labeling.numFmt.br || labeling.numFmt.decimals != null) && campoEhNumerico(layer.geojson, labeling.field));
 
         // ---- Renderização (Etapa 7): sobreposição de rótulos ----
         // Quando "Permitir sobreposição" está desligado, mantemos a lista de caixas
@@ -3545,7 +3747,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
           const override = labeling.perFeature && labeling.perFeature[fKey];
           if (override && override.hidden) return; // "Mostrar/ocultar rótulos": esta feição está oculta manualmente
 
-          const html = buildLabelHtml(rawVal, labeling);
+          const html = buildLabelHtml(fmtNumBR && valorNumericoRot(rawVal) ? formatarNumero(rawVal, labeling.numFmt.decimals, labeling.numFmt.br) : rawVal, labeling);
           const extraOffX = (override && override.offsetXPx) || 0;
           const extraOffY = (override && override.offsetYPx) || 0;
           const isPinned = !!(override && override.pinned);
@@ -3678,6 +3880,10 @@ const POINT_ANCHOR_TO_DIRECTION = {
     html+='<div class="lp-linha"><label for="rot-campo">Valor (campo)</label><select id="rot-campo"><option value="">— Selecione um campo —</option>'+campos.map(function(n){return'<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join("")+'</select></div>';
     html+='</div></div>';
     html+='<div id="rot-corpo">';
+    html+='<section class="rot-grupo" id="rot-num-grupo" hidden><h3 class="rot-gt">Formato numérico</h3><div class="rot-gc">'
+      +'<div class="lp-linha lp-chk"><input type="checkbox" id="rot-num-on" data-p="numFmt.br"><label for="rot-num-on">Padrão brasileiro (1.234,56)</label></div>'
+      +'<div class="lp-linha"><label for="rot-num-dec">Casas decimais</label><span class="rot-inf"><input type="text" id="rot-num-dec" inputmode="numeric" autocomplete="off" role="spinbutton" aria-valuemin="0" aria-valuemax="20" title="\u221E = todas as casas"><span class="rot-sp" aria-hidden="true"><button type="button" tabindex="-1" data-rot-passo="1"></button><button type="button" tabindex="-1" data-rot-passo="-1"></button></span></span></div>'
+      +'</div></section>';
     var gAberto=false,gHtml="",gRows=0,gTit="",gAv=false,NOTAS_ROT={"Linha de chamada":"Liga o rótulo à feição quando ele é deslocado."};
     function fechaG(){ // fecha o subgrupo atual numa caixa própria (some se não tiver nenhum campo para esta camada)
       if(gAberto&&gRows>0){
@@ -3711,14 +3917,36 @@ const POINT_ANCHOR_TO_DIRECTION = {
       if(ROT_INV_Y[el.dataset.p]&&typeof v==="number")v=rotNeg(v);
       if(el.type==="checkbox")el.checked=!!v;else el.value=el.type==="color"?hex6(v):v;
     });
-    mostrarRot();
+    byId("rot-num-dec").value=rotNumDecTxt(rotDraft.numFmt.decimals);
+    mostrarRot(c);
   }
-  function mostrarRot(){var b=byId("rot-corpo");if(b)b.hidden=!rotDraft||!rotDraft.enabled}
+  function mostrarRot(c){var b=byId("rot-corpo");if(b)b.hidden=!rotDraft||!rotDraft.enabled;mostrarRotNum(c||camadaPorId(propId))}
+  // Seção "Formato numérico": só aparece quando o campo escolhido para o rótulo é numérico
+  function mostrarRotNum(c){
+    var g=byId("rot-num-grupo");if(!g||!rotDraft)return;
+    g.hidden=!(c&&rotDraft.field&&campoEhNumerico(c.geojson,rotDraft.field));
+  }
+  // Casas decimais: 0, 1, 2… ou ∞ (ilimitado, guardado como null). ∞ vem logo abaixo do 0.
+  function rotNumDecTxt(d){return d==null?"\u221E":String(d)} // ∞ = ilimitado (guardado como null)
+  function rotNumDecLer(txt,tipo,atual){ // undefined = ignora (ainda digitando)
+    var t=String(txt).replace(/\u221E/g,"").trim();
+    if(/^\d+$/.test(t))return Math.min(20,parseInt(t,10));
+    if(tipo!=="change")return undefined;
+    if(t===""||/^(inf|ilim|tod)/i.test(t))return null;
+    return atual==null?null:atual; // texto inválido: volta ao valor anterior
+  }
+  // ∞ fica logo abaixo do 0: ▼ no 0 vai para ∞ e ▲ no ∞ vai para 0
+  function rotNumDecPasso(inp,dir){
+    var t=inp.value.trim(),cur=/^\d+$/.test(t)?parseInt(t,10):null,nx;
+    if(dir>0)nx=cur==null?0:Math.min(20,cur+1);else nx=cur==null?null:(cur===0?null:cur-1);
+    inp.value=rotNumDecTxt(nx);inp.dispatchEvent(new Event("change",{bubbles:true}));
+  }
   function rotAoMudar(e){
     var c=camadaPorId(propId),el=e.target;
     if(!c||!rotDraft)return;
     if(el.id==="rot-on")rotDraft.enabled=el.value==="1";
     else if(el.id==="rot-campo")rotDraft.field=el.value||null;
+    else if(el.id==="rot-num-dec"){var dn=rotNumDecLer(el.value,e.type,rotDraft.numFmt.decimals);if(dn===undefined)return;rotDraft.numFmt.decimals=dn;if(e.type==="change")el.value=rotNumDecTxt(dn);else if(dn!==null&&/\u221E/.test(el.value))el.value=String(dn)}
     else if(el.dataset&&el.dataset.p){
       var v;
       if(el.type==="checkbox")v=el.checked;
@@ -3726,8 +3954,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
       else v=el.value;
       rotSet(el.dataset.p,v);
     }else return;
-    mostrarRot();
-    c.labeling=JSON.parse(JSON.stringify(rotDraft));rotular(c); // mostra no mapa na hora; só vira histórico ao Aplicar/OK
+    mostrarRot(c);
+    c.labeling=JSON.parse(JSON.stringify(rotDraft));rotular(c); // mostra no mapa na hora; só vira histórico ao Aplicar
     agendarSyncLayout(40); // e o layout acompanha na hora
   }
   // Grava o que mudou na aba Rótulos. Devolve true se havia mudança.
@@ -3736,6 +3964,17 @@ const POINT_ANCHOR_TO_DIRECTION = {
     if(atual===labBk)return false;
     labBk=atual;return true;
   }
+  (function(){var b=byId("lp-rot"),tm=null,iv=null;
+    function parar(){clearTimeout(tm);clearInterval(iv);tm=iv=null}
+    b.addEventListener("keydown",function(e){var t=e.target;if(t&&t.id==="rot-num-dec"&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();rotNumDecPasso(t,e.key==="ArrowUp"?1:-1)}});
+    b.addEventListener("focusin",function(e){if(e.target&&e.target.id==="rot-num-dec")e.target.select()});
+    b.addEventListener("pointerdown",function(e){
+      var t=e.target.closest&&e.target.closest("[data-rot-passo]"),i=byId("rot-num-dec");if(!t||!i)return;
+      e.preventDefault();i.focus();var d=parseInt(t.getAttribute("data-rot-passo"),10);
+      rotNumDecPasso(i,d);parar();tm=setTimeout(function(){iv=setInterval(function(){rotNumDecPasso(i,d)},70)},400);
+    });
+    ["pointerup","pointercancel","pointerleave"].forEach(function(n){b.addEventListener(n,parar,true)});
+  })();
   (function(){var b=byId("lp-rot");b.addEventListener("input",rotAoMudar);b.addEventListener("change",rotAoMudar);
     b.addEventListener("click",function(e){ // Avançado: começa fechado a cada abertura da aba
       var t=e.target.closest&&e.target.closest("#rot-av-btn"),corpo=byId("rot-av-corpo");if(!t||!corpo)return;
@@ -4532,6 +4771,28 @@ const POINT_ANCHOR_TO_DIRECTION = {
 
   /* ---------- Barra de menu, Vista e Vetor (geoprocessamento copiado do index.html) ---------- */
   function addLayer(n,gj){return addCamada(n,gj)}
+  // ---------- Apoio aos diálogos do menu Vetor: toda ferramenta deixa escolher a camada (começa na ativa, mas não fica presa a ela) ----------
+  function escHtml(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function camadasVetor(filtro) { return camadas.filter(l => !l.isBasemap && !l.isRaster && l.geojson && (!filtro || filtro(l))); }
+  function camadaInicial(lista) { return lista.find(l => l.id === ativaId) || lista[0]; }
+  function opcoesCamadas(lista, selId, extra) {
+    return lista.map(l => `<option value="${l.id}"${l.id === selId ? ' selected' : ''}>${escHtml(l.name)}${extra ? escHtml(extra(l)) : ''}</option>`).join('');
+  }
+  // Ferramentas com duas camadas (A e B): A começa na ativa e B na primeira camada diferente, para não cair no aviso "escolha duas camadas diferentes".
+  function opcoesAB(lista) {
+    const a = camadaInicial(lista), b = lista.find(l => l.id !== a.id) || a;
+    return [opcoesCamadas(lista, a.id), opcoesCamadas(lista, b.id)];
+  }
+  function camadaDoSeletor(id) { return camadas.find(l => l.id === Number(document.getElementById(id).value)); }
+  // O nome sugerido da nova camada acompanha a camada escolhida, a menos que a pessoa já tenha digitado o próprio.
+  function ligarNomeAuto(selId, nomeId, sufixo) {
+    const sel = document.getElementById(selId), campo = document.getElementById(nomeId);
+    if (!sel || !campo) return;
+    let auto = true;
+    campo.addEventListener('input', () => { auto = false; });
+    sel.addEventListener('change', () => { const l = camadas.find(x => x.id === Number(sel.value)); if (auto && l) campo.value = l.name + sufixo; });
+  }
+
   // ---------- Buffer ----------
   function openModal(title, bodyHtml, onConfirm) {
     document.getElementById('modal-title').textContent = title;
@@ -4569,23 +4830,24 @@ const POINT_ANCHOR_TO_DIRECTION = {
 
   // ---------- 1.1: funções nomeadas, reaproveitadas pelo botão de barra E pelo item de menu ----------
   function runBuffer() {
-    const layer = camadas.find(l => l.id === ativaId);
-    if (!layer) { aviso('Selecione uma camada para aplicar o buffer.'); return; }
-    if (layer.isBasemap) { aviso('Camadas base não possuem geometria para buffer.'); return; }
-    if (layer.isRaster) { aviso('Camadas raster não possuem geometria vetorial para buffer.'); return; }
+    const lista = camadasVetor();
+    if (lista.length === 0) { aviso('Não há camadas vetoriais para aplicar o buffer.'); return; }
+    const inicial = camadaInicial(lista);
 
     const bodyHtml = `
       <label>Camada de origem
-        <input type="text" value="${layer.name}" disabled>
+        <select id="buffer-camada">${opcoesCamadas(lista, inicial.id)}</select>
       </label>
       <label>Distância do buffer (metros)
         <input type="number" id="buffer-dist" value="100" min="1" step="1">
       </label>
       <label>Nome da nova camada
-        <input type="text" id="buffer-name" value="${layer.name}_buffer">
+        <input type="text" id="buffer-name" value="${escHtml(inicial.name)}_buffer">
       </label>
     `;
     openModal('Criar buffer', bodyHtml, () => {
+      const layer = camadaDoSeletor('buffer-camada');
+      if (!layer) { aviso('Camada não encontrada.'); return; }
       const distMeters = Number(document.getElementById('buffer-dist').value) || 100;
       const newName = document.getElementById('buffer-name').value || `${layer.name}_buffer`;
       try {
@@ -4597,6 +4859,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
         aviso('Erro ao gerar buffer: ' + err.message, 4000);
       }
     });
+    ligarNomeAuto('buffer-camada', 'buffer-name', '_buffer');
   }
 
   // ---------- Interseção ----------
@@ -4604,13 +4867,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
     const vectorLayers = camadas.filter(l => !l.isBasemap && !l.isRaster);
     if (vectorLayers.length < 2) { aviso('É preciso ao menos duas camadas vetoriais para calcular interseção.'); return; }
 
-    const optionsHtml = vectorLayers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const [optsA, optsB] = opcoesAB(vectorLayers);
     const bodyHtml = `
-      <label>Camada A
-        <select id="intersect-a">${optionsHtml}</select>
+      <label>Camada A (uma das camadas a cruzar)
+        <select id="intersect-a">${optsA}</select>
       </label>
-      <label>Camada B
-        <select id="intersect-b">${optionsHtml}</select>
+      <label>Camada B (a outra camada; fica só a área em comum com A)
+        <select id="intersect-b">${optsB}</select>
       </label>
       <label>Nome da nova camada
         <input type="text" id="intersect-name" value="interseccao">
@@ -4657,13 +4920,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function runUnion() {
     const vectorLayers = camadas.filter(l => !l.isBasemap && !l.isRaster);
     if (vectorLayers.length < 2) { aviso('É preciso ao menos duas camadas vetoriais para unir.'); return; }
-    const optionsHtml = vectorLayers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const [optsA, optsB] = opcoesAB(vectorLayers);
     const bodyHtml = `
-      <label>Camada A
-        <select id="union-a">${optionsHtml}</select>
+      <label>Camada A (base da união; mantém suas feições)
+        <select id="union-a">${optsA}</select>
       </label>
-      <label>Camada B
-        <select id="union-b">${optionsHtml}</select>
+      <label>Camada B (será somada à A)
+        <select id="union-b">${optsB}</select>
       </label>
       <label>Nome da nova camada
         <input type="text" id="union-name" value="uniao">
@@ -4709,13 +4972,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function runClip() {
     const vectorLayers = camadas.filter(l => !l.isBasemap && !l.isRaster);
     if (vectorLayers.length < 2) { aviso('É preciso ao menos duas camadas vetoriais: uma para recortar, outra como máscara.'); return; }
-    const optionsHtml = vectorLayers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const [optsA, optsB] = opcoesAB(vectorLayers);
     const bodyHtml = `
       <label>Camada a recortar
-        <select id="clip-target">${optionsHtml}</select>
+        <select id="clip-target">${optsA}</select>
       </label>
       <label>Camada usada como máscara (limite do recorte)
-        <select id="clip-mask">${optionsHtml}</select>
+        <select id="clip-mask">${optsB}</select>
       </label>
       <label>Nome da nova camada
         <input type="text" id="clip-name" value="recorte">
@@ -4757,20 +5020,21 @@ const POINT_ANCHOR_TO_DIRECTION = {
 
   // ---------- 1.2: Envoltória convexa (turf.convex) ----------
   function runConvexHull() {
-    const layer = camadas.find(l => l.id === ativaId);
-    if (!layer) { aviso('Selecione uma camada para calcular a envoltória convexa.'); return; }
-    if (layer.isBasemap) { aviso('Camadas base não possuem geometria.'); return; }
-    if (layer.isRaster) { aviso('Camadas raster não possuem geometria vetorial.'); return; }
+    const lista = camadasVetor();
+    if (lista.length === 0) { aviso('Não há camadas vetoriais para calcular a envoltória convexa.'); return; }
+    const inicial = camadaInicial(lista);
 
     const bodyHtml = `
       <label>Camada de origem
-        <input type="text" value="${layer.name}" disabled>
+        <select id="convexhull-camada">${opcoesCamadas(lista, inicial.id)}</select>
       </label>
       <label>Nome da nova camada
-        <input type="text" id="convexhull-name" value="${layer.name}_envoltoria">
+        <input type="text" id="convexhull-name" value="${escHtml(inicial.name)}_envoltoria">
       </label>
     `;
     openModal('Envoltória convexa', bodyHtml, () => {
+      const layer = camadaDoSeletor('convexhull-camada');
+      if (!layer) { aviso('Camada não encontrada.'); return; }
       const newName = document.getElementById('convexhull-name').value || `${layer.name}_envoltoria`;
       try {
         const hull = turf.convex(layer.geojson);
@@ -4785,6 +5049,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
         aviso('Erro ao calcular envoltória convexa: ' + err.message, 4000);
       }
     });
+    ligarNomeAuto('convexhull-camada', 'convexhull-name', '_envoltoria');
   }
 
   // ---------- 1.3: Diferença (A - B, par a par, mesmo padrão de loops de Interseção/Recorte) ----------
@@ -4811,13 +5076,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function runDifference() {
     const vectorLayers = camadas.filter(l => !l.isBasemap && !l.isRaster);
     if (vectorLayers.length < 2) { aviso('É preciso ao menos duas camadas vetoriais para calcular a diferença.'); return; }
-    const optionsHtml = vectorLayers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const [optsA, optsB] = opcoesAB(vectorLayers);
     const bodyHtml = `
       <label>Camada A (de onde subtrair)
-        <select id="difference-a">${optionsHtml}</select>
+        <select id="difference-a">${optsA}</select>
       </label>
       <label>Camada B (o que será subtraído)
-        <select id="difference-b">${optionsHtml}</select>
+        <select id="difference-b">${optsB}</select>
       </label>
       <label>Nome da nova camada
         <input type="text" id="difference-name" value="diferenca">
@@ -4854,13 +5119,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function runSymmetricalDifference() {
     const vectorLayers = camadas.filter(l => !l.isBasemap && !l.isRaster);
     if (vectorLayers.length < 2) { aviso('É preciso ao menos duas camadas vetoriais para calcular a diferença simétrica.'); return; }
-    const optionsHtml = vectorLayers.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const [optsA, optsB] = opcoesAB(vectorLayers);
     const bodyHtml = `
-      <label>Camada A
-        <select id="symdiff-a">${optionsHtml}</select>
+      <label>Camada A (fica só o que não está em B)
+        <select id="symdiff-a">${optsA}</select>
       </label>
-      <label>Camada B
-        <select id="symdiff-b">${optionsHtml}</select>
+      <label>Camada B (fica só o que não está em A)
+        <select id="symdiff-b">${optsB}</select>
       </label>
       <label>Nome da nova camada
         <input type="text" id="symdiff-name" value="diferenca_simetrica">
@@ -4891,60 +5156,151 @@ const POINT_ANCHOR_TO_DIRECTION = {
     });
   }
 
-  // ---------- 1.5: Dissolver (turf.dissolve) ----------
-  // turf.dissolve (v6.5.0) só aceita FeatureCollection<Polygon> — MultiPolygon não é
-  // suportado pela lib (fica documentado assim no próprio pacote) — por isso a checagem
-  // de geometryType abaixo intercepta esse caso com um toast claro em vez de deixar a
-  // lib estourar um erro genérico. propertyName vai dentro do objeto de opções, não como
-  // segundo argumento solto.
-  function runDissolve() {
-    const layer = camadas.find(l => l.id === ativaId);
-    if (!layer) { aviso('Selecione uma camada de polígonos para dissolver.'); return; }
-    if (layer.isBasemap) { aviso('Camadas base não possuem geometria.'); return; }
-    if (layer.isRaster) { aviso('Camadas raster não possuem geometria vetorial.'); return; }
+  // ---------- 1.5: Dissolver (aceita MultiPolygon; funde por campo em uma feição só) ----------
+  // turf.dissolve (v6.5.0) tem limitações que impediam o uso em mapas como o de vegetação:
+  // (1) só aceita FeatureCollection<Polygon> (rejeita MultiPolygon); (2) com campo escolhido
+  // converte o valor para texto e descarta os demais campos; (3) sem campo devolve uma feição
+  // por pedaço isolado. Por isso aqui o turf.dissolve é usado só como "motor de união" (ele
+  // chama o polygon-clipping, que une vários polígonos numa única varredura) e o agrupamento
+  // é feito à mão:
+  //   1. cada MultiPolygon é aberto em Polygons simples (as "partes");
+  //   2. as partes são agrupadas pelo valor do campo (Map: preserva o tipo do valor — número
+  //      continua número — e a ordem de primeira aparição);
+  //   3. cada grupo é unido (em blocos, para camadas grandes) e vira UMA feição MultiPolygon,
+  //      mesmo que as partes estejam separadas por feições de outros grupos.
+  const DISSOLVE_CHUNK = 2000; // polígonos por chamada de união (evita estourar o limite de argumentos)
+  const dissolveTick = () => new Promise(r => setTimeout(r, 0)); // devolve o controle ao navegador
+  const dissolveFeat = c => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: c } });
+  let dissolvendo = false;
 
-    const hasNonPolygon = layer.geojson.features.some(f => {
-      const t = f.geometry && f.geometry.type;
-      return t !== 'Polygon' && t !== 'MultiPolygon';
-    });
-    if (hasNonPolygon) { aviso('Dissolver só funciona em camadas de polígonos.'); return; }
-    const hasMultiPolygon = layer.geojson.features.some(f => f.geometry && f.geometry.type === 'MultiPolygon');
-    if (hasMultiPolygon) {
-      aviso('Esta camada tem feições MultiPolygon, que o Dissolver não suporta. Converta para Polygon simples antes.', 5000);
-      return;
+  // Une uma lista de polígonos (cada um = array de anéis) e devolve a lista de polígonos resultantes.
+  function dissolveUnionChunk(polys) {
+    if (!polys.length) return [];
+    const out = turf.dissolve({ type: 'FeatureCollection', features: polys.map(dissolveFeat) });
+    return out.features.map(f => f.geometry.coordinates);
+  }
+
+  // Une todas as partes de um grupo. Camadas grandes são unidas em blocos e os resultados
+  // dos blocos são unidos de novo. As partes são ordenadas por X médio antes de formar os
+  // blocos, para que vizinhas caiam no mesmo bloco e se fundam já na primeira passada.
+  async function dissolveGroup(polys) {
+    const mediaX = c => { const r = c[0]; let s = 0; for (let i = 0; i < r.length; i++) s += r[i][0]; return s / r.length; };
+    let cur = polys.length > DISSOLVE_CHUNK
+      ? polys.map(p => [mediaX(p), p]).sort((a, b) => a[0] - b[0]).map(x => x[1])
+      : polys;
+    while (cur.length > DISSOLVE_CHUNK) {
+      const next = [];
+      for (let i = 0; i < cur.length; i += DISSOLVE_CHUNK) {
+        const r = dissolveUnionChunk(cur.slice(i, i + DISSOLVE_CHUNK));
+        for (let j = 0; j < r.length; j++) next.push(r[j]);
+        await dissolveTick();
+      }
+      const semGanho = next.length >= cur.length;
+      cur = next;
+      if (semGanho) break;
     }
+    return dissolveUnionChunk(cur);
+  }
 
-    const fieldOptions = allPropKeys(layer).map(k => `<option value="${k}">${k}</option>`).join('');
+  // Tentativa de reparo para polígonos inválidos (ex.: anel que se cruza, "gravata-borboleta"):
+  // buffer de distância 0 reconstrói a geometria. Polígono degenerado (área zero) é descartado.
+  function dissolveLimpa(polys) {
+    const out = [];
+    polys.forEach(c => {
+      try {
+        const b = turf.buffer(dissolveFeat(c), 0, { units: 'meters' });
+        if (!b || !b.geometry) return;
+        if (b.geometry.type === 'Polygon') out.push(b.geometry.coordinates);
+        else b.geometry.coordinates.forEach(p => out.push(p));
+      } catch (e) { out.push(c); }
+    });
+    return out;
+  }
+
+  async function executaDissolve(layer, propertyName, newName) {
+    dissolvendo = true;
+    try {
+      const grupos = new Map(); // valor do campo -> partes (Polygon) de todas as feições com esse valor
+      layer.geojson.features.forEach(f => {
+        const g = f.geometry;
+        if (!g) return;
+        let v = null;
+        if (propertyName) { v = f.properties ? f.properties[propertyName] : null; if (v === undefined) v = null; }
+        let lista = grupos.get(v);
+        if (!lista) { lista = []; grupos.set(v, lista); }
+        if (g.type === 'Polygon') { if (g.coordinates && g.coordinates.length) lista.push(g.coordinates); }
+        else if (g.type === 'MultiPolygon') g.coordinates.forEach(p => { if (p && p.length) lista.push(p); });
+      });
+
+      const features = [];
+      let naoFundidos = 0, n = 0;
+      for (const [valor, partes] of grupos) {
+        n++;
+        aviso(`Dissolvendo… grupo ${n} de ${grupos.size}`, 60000);
+        await dissolveTick();
+        let res;
+        try { res = await dissolveGroup(partes); }
+        catch (e1) {
+          try { res = await dissolveGroup(dissolveLimpa(partes)); }
+          catch (e2) { console.error(e2); res = partes; naoFundidos++; } // não perde dado: mantém as partes sem fundir
+        }
+        if (!res.length) continue;
+        features.push({
+          type: 'Feature',
+          properties: propertyName ? { [propertyName]: valor } : {},
+          geometry: { type: 'MultiPolygon', coordinates: res }
+        });
+      }
+
+      if (!features.length) { aviso('Nada resultou do dissolve.'); return; }
+      addLayer(newName, { type: 'FeatureCollection', features });
+      const nPartes = features.reduce((s, f) => s + f.geometry.coordinates.length, 0);
+      aviso(`Camada "${newName}" criada com ${features.length} feição(ões) dissolvida(s), somando ${nPartes} parte(s).`
+        + (naoFundidos ? ` Atenção: ${naoFundidos} grupo(s) com geometria inválida não puderam ser fundidos e foram mantidos como estão.` : ''),
+        naoFundidos ? 8000 : 4500);
+    } catch (err) {
+      console.error(err);
+      aviso('Erro ao dissolver: ' + err.message, 4000);
+    } finally {
+      dissolvendo = false;
+    }
+  }
+
+  function runDissolve() {
+    if (dissolvendo) { aviso('Já existe um dissolve em andamento. Aguarde terminar.'); return; }
+    // Só camadas formadas inteiramente por polígonos
+    const lista = camadasVetor(l => l.geojson.features.length > 0 && l.geojson.features.every(f => {
+      const t = f.geometry && f.geometry.type;
+      return t === 'Polygon' || t === 'MultiPolygon';
+    }));
+    if (lista.length === 0) { aviso('Não há camadas de polígonos para dissolver.'); return; }
+    const inicial = camadaInicial(lista);
+
+    const opcoesCampo = l => '<option value="">— Dissolver tudo —</option>' + allPropKeys(l).map(k => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join('');
     const bodyHtml = `
       <label>Camada de origem
-        <input type="text" value="${layer.name}" disabled>
+        <select id="dissolve-camada">${opcoesCamadas(lista, inicial.id)}</select>
       </label>
-      <label>Dissolver por campo (opcional — em branco dissolve tudo em uma única feição)
-        <select id="dissolve-field">
-          <option value="">— Dissolver tudo —</option>
-          ${fieldOptions}
-        </select>
+      <label>Dissolver por campo (opcional — feições com o mesmo valor viram uma só, mesmo separadas; em branco dissolve tudo em uma única feição)
+        <select id="dissolve-field">${opcoesCampo(inicial)}</select>
       </label>
       <label>Nome da nova camada
-        <input type="text" id="dissolve-name" value="${layer.name}_dissolvido">
+        <input type="text" id="dissolve-name" value="${escHtml(inicial.name)}_dissolvido">
       </label>
     `;
     openModal('Dissolver', bodyHtml, () => {
+      const layer = camadaDoSeletor('dissolve-camada');
+      if (!layer) { aviso('Camada não encontrada.'); return; }
       const propertyName = document.getElementById('dissolve-field').value || undefined;
       const newName = document.getElementById('dissolve-name').value || `${layer.name}_dissolvido`;
-      try {
-        const dissolved = turf.dissolve(layer.geojson, propertyName ? { propertyName } : {});
-        if (!dissolved || dissolved.features.length === 0) {
-          aviso('Nada resultou do dissolve.');
-          return;
-        }
-        addLayer(newName, dissolved);
-        aviso(`Camada "${newName}" criada com ${dissolved.features.length} feição(ões) dissolvida(s).`);
-      } catch (err) {
-        console.error(err);
-        aviso('Erro ao dissolver: ' + err.message, 4000);
-      }
+      executaDissolve(layer, propertyName, newName); // assíncrona: avisa o progresso por conta própria
     });
+    // Ao trocar a camada, a lista de campos acompanha
+    document.getElementById('dissolve-camada').addEventListener('change', () => {
+      const l = camadaDoSeletor('dissolve-camada');
+      if (l) document.getElementById('dissolve-field').innerHTML = opcoesCampo(l);
+    });
+    ligarNomeAuto('dissolve-camada', 'dissolve-name', '_dissolvido');
   }
 
   // ---------- 1.6: Eliminar polígonos selecionados ----------
@@ -4970,19 +5326,21 @@ const POINT_ANCHOR_TO_DIRECTION = {
   }
 
   function runEliminateSelected() {
-    const layer = camadas.find(l => l.id === ativaId);
-    if (!layer) { aviso('Selecione a camada com os polígonos que deseja eliminar.'); return; }
-    if (layer.isBasemap) { aviso('Camadas base não possuem geometria.'); return; }
-    if (layer.isRaster) { aviso('Camadas raster não possuem geometria vetorial.'); return; }
-    if (layer.sel.size === 0) { aviso('Selecione ao menos um polígono para eliminar.'); return; }
+    // A seleção é por camada: lista as camadas que têm polígonos selecionados, com a contagem de cada uma.
+    const lista = camadasVetor(l => l.sel && l.sel.size > 0);
+    if (lista.length === 0) { aviso('Selecione ao menos um polígono para eliminar (em qualquer camada).'); return; }
+    const inicial = camadaInicial(lista);
+    const textoSel = l => `${l.sel.size} polígono(s) selecionado(s) será(ão) fundido(s) com o vizinho não selecionado que compartilha a maior fronteira.`;
 
     const bodyHtml = `
       <label>Camada de origem
-        <input type="text" value="${layer.name}" disabled>
+        <select id="eliminar-camada">${opcoesCamadas(lista, inicial.id, l => ` — ${l.sel.size} selecionado(s)`)}</select>
       </label>
-      <p>${layer.sel.size} polígono(s) selecionado(s) será(ão) fundido(s) com o vizinho não selecionado que compartilha a maior fronteira.</p>
+      <p id="eliminar-info">${textoSel(inicial)}</p>
     `;
     openModal('Eliminar polígonos selecionados', bodyHtml, () => {
+      const layer = camadaDoSeletor('eliminar-camada');
+      if (!layer || !layer.sel || layer.sel.size === 0) { aviso('Selecione ao menos um polígono para eliminar.'); return; }
       try {
         // Trabalha sobre uma cópia dos índices selecionados; a lista de feições da
         // camada é modificada em memória e só reaplicada na camada ao final.
@@ -5041,6 +5399,113 @@ const POINT_ANCHOR_TO_DIRECTION = {
         aviso('Erro ao eliminar polígonos selecionados: ' + err.message, 4000);
       }
     });
+    document.getElementById('eliminar-camada').addEventListener('change', () => {
+      const l = camadaDoSeletor('eliminar-camada');
+      if (l) document.getElementById('eliminar-info').textContent = textoSel(l);
+    });
+  }
+
+
+  // ---------- 1.7: Limpar geometria (fragmentos e buracos minúsculos) ----------
+  // Dissolver e alguns shapefiles oficiais deixam dentro das feições "polígonos" de área e largura quase zero
+  // (aparecem como traços e pontos soltos) e buracos do mesmo tipo (frestas). Aqui eles são medidos no elipsoide
+  // (geodAnel) e apagados. A maior parte de cada feição nunca é removida, então nenhuma feição some.
+  function limparMedida(anel, minA, minW) {
+    // Pré-triagem barata (aproximação equirretangular): anéis claramente grandes dispensam o cálculo exato.
+    var n = anel.length, i, lat0 = 0;
+    for (i = 0; i < n; i++) lat0 += anel[i][1];
+    lat0 /= n;
+    var kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574, x0 = anel[0][0], y0 = anel[0][1];
+    var s2 = 0, per = 0, xa = 0, ya = 0, xb, yb, dx;
+    for (i = 1; i <= n; i++) {
+      var q = anel[i % n];
+      dx = q[0] - x0; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+      xb = dx * kx; yb = (q[1] - y0) * ky;
+      s2 += xa * yb - xb * ya; per += Math.sqrt((xb - xa) * (xb - xa) + (yb - ya) * (yb - ya));
+      xa = xb; ya = yb;
+    }
+    var a0 = Math.abs(s2) / 2, w0 = per > 0 ? 2 * a0 / per : 0;
+    if ((minA <= 0 || a0 > 50 * minA) && (minW <= 0 || w0 > 50 * minW)) return { a: a0, pequeno: false };
+    var g = geodAnel(anel), w = g.p > 0 ? 2 * g.a / g.p : 0; // largura média = 2·área/perímetro
+    return { a: g.a, pequeno: (minA > 0 && g.a < minA) || (minW > 0 && w < minW) };
+  }
+
+  // Devolve uma cópia da camada sem os fragmentos/buracos pequenos + contagens. Só mexe em Polygon e MultiPolygon.
+  function limparGeometria(gj, o) {
+    var st = { partes: 0, buracos: 0, feicoes: 0, soFragmentos: 0 };
+    var feats = gj.features.map(function (f) {
+      var g = f.geometry;
+      if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) return turf.clone(f);
+      var nf = turf.clone(f), multi = g.type === 'MultiPolygon';
+      var polis = multi ? nf.geometry.coordinates : [nf.geometry.coordinates];
+      var info = polis.map(function (poli) { return limparMedida(poli[0], o.areaParte, o.largura); });
+      var manter = info.map(function (m) { return !(o.areaParte > 0 || o.largura > 0) || !m.pequeno; });
+      if (!manter.some(Boolean)) { // tudo seria removido: preserva a maior parte para a feição não sumir
+        var kb = 0; info.forEach(function (m, k) { if (m.a > info[kb].a) kb = k; });
+        manter[kb] = true; st.soFragmentos++;
+      }
+      var mudou = false, novos = [];
+      polis.forEach(function (poli, k) {
+        if (!manter[k]) { st.partes++; mudou = true; return; }
+        var aneis = [poli[0]];
+        for (var h = 1; h < poli.length; h++) {
+          if ((o.areaBuraco > 0 || o.largura > 0) && limparMedida(poli[h], o.areaBuraco, o.largura).pequeno) { st.buracos++; mudou = true; }
+          else aneis.push(poli[h]);
+        }
+        novos.push(aneis);
+      });
+      if (mudou) st.feicoes++;
+      nf.geometry = multi ? { type: 'MultiPolygon', coordinates: novos } : { type: 'Polygon', coordinates: novos[0] };
+      return nf;
+    });
+    return { fc: { type: 'FeatureCollection', features: feats }, st: st };
+  }
+
+  function runLimparGeometria() {
+    // Só camadas vetoriais que tenham ao menos um polígono
+    const lista = camadasVetor(l => l.geojson.features.some(f => f.geometry && /Polygon/.test(f.geometry.type)));
+    if (lista.length === 0) { aviso('Não há camadas de polígonos para limpar.'); return; }
+    const inicial = camadaInicial(lista);
+
+    const bodyHtml = `
+      <label>Camada a limpar
+        <select id="limpar-camada">${opcoesCamadas(lista, inicial.id)}</select>
+      </label>
+      <label>Fragmentos: remover os com área menor que (m²)
+        <input type="number" id="limpar-area" value="1" min="0" step="any">
+      </label>
+      <label>Buracos: remover os com área menor que (m²)
+        <input type="number" id="limpar-buraco" value="1" min="0" step="any">
+      </label>
+      <label>Remover fragmentos e buracos mais finos que (m) — largura média, 2 × área ÷ perímetro
+        <input type="number" id="limpar-larg" value="1" min="0" step="any">
+      </label>
+      <p>Use 0 para desligar um critério. Os fragmentos são as partes soltas (traços e pontos) dentro ou ao lado da feição. A maior parte de cada feição nunca é removida.</p>
+      <label>Nome da nova camada
+        <input type="text" id="limpar-name" value="${escHtml(inicial.name)}_limpo">
+      </label>
+    `;
+    openModal('Limpar geometria', bodyHtml, () => {
+      const layer = camadaDoSeletor('limpar-camada');
+      if (!layer) { aviso('Camada não encontrada.'); return; }
+      const num = (id, pad) => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) && v >= 0 ? v : pad; };
+      const o = { areaParte: num('limpar-area', 1), areaBuraco: num('limpar-buraco', 1), largura: num('limpar-larg', 1) };
+      const newName = document.getElementById('limpar-name').value || `${layer.name}_limpo`;
+      try {
+        const r = limparGeometria(layer.geojson, o);
+        addLayer(newName, r.fc);
+        let msg = r.st.partes + r.st.buracos === 0
+          ? 'Nada para limpar com esses critérios. Foi criada uma cópia sem alterações.'
+          : `${r.st.partes} fragmento(s) e ${r.st.buracos} buraco(s) removido(s) em ${r.st.feicoes} feição(ões). Camada "${newName}" criada.`;
+        if (r.st.soFragmentos > 0) msg += ` ${r.st.soFragmentos} feição(ões) só tinha(m) fragmentos pequenos; a maior parte foi mantida.`;
+        aviso(msg, 5500);
+      } catch (err) {
+        console.error(err);
+        aviso('Erro ao limpar geometria: ' + err.message, 4000);
+      }
+    });
+
+    ligarNomeAuto('limpar-camada', 'limpar-name', '_limpo');
   }
 
 
@@ -5108,35 +5573,180 @@ const POINT_ANCHOR_TO_DIRECTION = {
 
   /* ---------- Tutorial guiado do mapa (balões + tela escurecida) ---------- */
   var PASSOS_TUTORIAL_MAPA=[
-    {t:"Bem-vindo ao SigJr!",x:"Este tutorial rápido mostra como montar um mapa: de <b>adicionar camadas</b> até o que <b>cada ferramenta</b> faz. Use <b>Próximo</b> (ou a seta → do teclado). Para sair, clique em <b>Pular tutorial</b> ou aperte Esc."},
-    {sel:"#menubar",t:"Barra de menus",pos:"baixo",x:"<b>Visualizar</b>: mover o mapa, ver tudo, voltar ou avançar entre vistas e ligar as <b>coordenadas</b> do cursor (canto inferior direito do mapa). <b>Desenhar feições</b>: ponto, linha, polígono, círculo, retângulo e elipse. <b>Vetor</b>: geoprocessamento (buffer, recortar, dissolver, união, interseção…). <b>Tema</b>: muda as cores do site. Em <b>Ajuda</b> você abre este tutorial de novo."},
-    {sel:"#add-cam",t:"1. Adicionar uma camada",pos:"dir",x:"Tudo começa aqui. Clique em <b>Adicionar</b> e escolha entre as <b>malhas do IBGE</b> (Brasil, regiões ou estados), os <b>países do mundo</b>, os <b>mapas virtuais de fundo</b> (OpenStreetMap, Esri, EOX) ou um <b>arquivo do seu computador</b> (.zip de shapefile, .gpkg ou .tif). Também dá para arrastar o arquivo e soltar na tela."},
-    {sel:"aside.camadas",t:"2. A lista de camadas",pos:"dir",x:"Cada camada adicionada aparece aqui, com um controle para <b>mostrar ou ocultar</b>. A alça de pontinhos permite <b>arrastar para mudar a ordem</b>: a camada de cima fica por cima no mapa. Clique com o <b>botão direito</b> (ou toque longo no celular) para abrir o menu da camada: <b>Propriedades</b> (cores, simbologia categorizada ou graduada e rótulos), tabela de atributos, aproximar, renomear, duplicar, copiar e colar estilo, agrupar, exportar e remover."},
-    {sel:"#rem-cam",t:"Remover camadas",pos:"dir",x:"Escolha uma ou mais camadas na lista (segure Ctrl ou Shift para escolher várias) e clique em <b>Remover</b> para tirá-las do mapa."},
-    {sel:"#map",t:"3. A área do mapa",x:"É aqui que o mapa aparece. <b>Arraste</b> para mover e use a <b>roda do mouse</b> (ou o gesto de pinça) para aproximar e afastar. Enquanto não houver camadas, ela fica vazia."},
+    {t:"Bem-vindo ao SigJr!",x:"<p>Este tutorial rápido mostra como montar um mapa:</p><ul><li>De <b>adicionar camadas</b> até o que <b>cada ferramenta</b> faz;</li><li>Como ajustar cores e rótulos nas <b>Propriedades</b> da camada.</li></ul><p>Como usar:</p><ul><li><b>Próximo</b> (ou a seta → do teclado) avança;</li><li><b>Pular tutorial</b> (ou a tecla Esc) sai.</li></ul>"},
+    {sel:"#menubar",t:"Barra de menus",pos:"baixo",x:"<ul><li><b>Visualizar</b>: mover o mapa, ver tudo, voltar ou avançar entre vistas e ligar as coordenadas do cursor;</li><li><b>Desenhar feições</b>: ponto, linha, polígono, círculo, retângulo e elipse;</li><li><b>Vetor</b>: geoprocessamento (buffer, recortar, dissolver, união, interseção…);</li><li><b>Tema</b>: muda as cores do site;</li><li><b>Ajuda</b>: abre este tutorial de novo ou mostra os créditos do projeto.</li></ul>"},
+    {sel:"#add-cam",t:"1. Adicionar uma camada",pos:"dir",antes:tutFechaMenu,x:"<p>Tudo começa aqui. Clique em <b>Adicionar</b> e escolha entre:</p><ul><li><b>Malhas do IBGE</b> (Brasil, regiões ou estados);</li><li><b>Países do mundo</b> (Natural Earth);</li><li><b>Mapas virtuais de fundo</b> (OpenStreetMap, Esri, EOX);</li><li><b>Arquivo do seu computador</b> (.zip de shapefile, .kml/.kmz, planilha .csv/.txt/.xlsx/.ods, .gpkg ou .tif).</li></ul>"},
+    {sel:"aside.camadas",t:"2. A lista de camadas",pos:"dir",antes:tutFechaMenu,x:"<ul><li>Cada camada adicionada aparece aqui, com um controle para <b>mostrar ou ocultar</b>;</li><li>A alça de pontinhos permite <b>arrastar para mudar a ordem</b>;</li><li>A camada de cima fica por cima no mapa.</li></ul>"},
+    {sel:function(){return["aside.camadas","#menu-ctx"]},t:"Menu da camada",pos:"dir",antes:tutAbreMenuCamada,x:"<p>Clique com o <b>botão direito</b> numa camada para abrir o <b>menu da camada</b>, que aparece aberto aqui como exemplo, com:</p><ul><li>Propriedades e tabela de atributos;</li><li>Aproximar;</li><li>Renomear e duplicar;</li><li>Copiar e colar estilo;</li><li>Mover e agrupar;</li><li>Mostrar/ocultar;</li><li>Exportar e remover.</li></ul>"},
+    {sel:"#rem-cam",t:"Remover camadas",pos:"dir",antes:tutFechaMenu,x:"<ul><li>Escolha uma ou mais camadas na lista (segure Ctrl ou Shift para escolher várias);</li><li>Clique em <b>Remover</b> para tirá-las do mapa.</li></ul>"},
+    {sel:"#map",t:"3. A área do mapa",x:"<p>É aqui que o mapa aparece.</p><ul><li><b>Arraste</b> para mover;</li><li>Use a <b>roda do mouse</b> para aproximar ou afastar.</li></ul>"},
     {sel:'#mapa .barra [data-ir="inicio"]',t:"Início",x:"Volta à tela inicial, onde ficam os seus mapas já criados. Se houver alterações ainda não exportadas, o site avisa antes de sair."},
-    {sel:"#b-abrir",t:"Abrir",x:"Abre um arquivo <b>.zip</b> (shapefile, projeto ou <b>layout exportado</b>), <b>.gpkg</b> ou <b>.tif</b> do seu computador. Shapefile, gpkg e tif entram como camada; um .zip de layouts entra na lista de layouts do mapa aberto (abra antes o .zip do projeto, ou deixe as camadas no mapa)."},
-    {sel:"#salvar",t:"Salvar",x:"Guarda o mapa neste navegador. Depois do primeiro salvamento, as mudanças passam a ser guardadas sozinhas. O mapa fica na lista <b>Mapas já criados</b>, no Início."},
-    {sel:"#baixar",t:"Exportar zip",x:"Gera um arquivo <b>.zip</b> com o projeto (camadas, simbologia e rótulos). É a forma de guardar uma cópia fora do navegador. Se o mapa tiver layouts salvos, baixa junto um <b>segundo .zip só com os layouts</b> (<i>nome.layouts.zip</i>, com um arquivo .json e as imagens soltas). Só fica ativo quando existe pelo menos uma camada."},
-    {sel:"#b-layout",t:"Layout",x:"Abre, em outra aba, a tela para <b>montar o mapa para imprimir</b>: mapa, legenda, escala, seta do Norte, textos e imagens numa folha A4. Precisa de pelo menos uma camada."},
+    {sel:"#b-abrir",t:"Abrir",x:"<p>Abre um arquivo do seu computador:</p><ul><li><b>.zip</b>: shapefile, projeto ou <b>layout exportado</b>;</li><li><b>.kml/.kmz</b> (Google Earth);</li><li><b>.csv/.txt/.xlsx/.ods</b> (planilha com colunas de latitude e longitude);</li><li><b>.gpkg</b>;</li><li><b>.tif</b>.</li></ul><p>O que acontece com cada um:</p><ul><li>Shapefile, kml, gpkg e tif entram como camada;</li><li>A planilha vira uma camada de pontos;</li><li>Um .zip de layouts entra na lista de layouts do mapa aberto (abra antes o .zip do projeto, ou deixe as camadas no mapa).</li></ul>"},
+    {sel:"#salvar",t:"Salvar",x:"<ul><li>Guarda o mapa neste navegador;</li><li>Depois do primeiro salvamento, as mudanças passam a ser guardadas sozinhas;</li><li>O mapa fica na lista <b>Mapas já criados</b>, no Início.</li></ul>"},
+    {sel:"#baixar",t:"Exportar zip",x:"<ul><li>Gera um arquivo <b>.zip</b> com o projeto (camadas, simbologia e rótulos);</li><li>É a forma de guardar uma cópia fora do navegador;</li><li>Se o mapa tiver layouts salvos, baixa junto um <b>segundo .zip só com os layouts</b> (<i>nome.layouts.zip</i>, com um arquivo .json e as imagens soltas);</li><li>Só fica ativo quando existe pelo menos uma camada.</li></ul>"},
+    {sel:"#b-layout",t:"Layout",x:"<ul><li>Abre, em outra aba, a tela para <b>montar o mapa para imprimir</b>;</li><li>Nela entram mapa, legenda, escala, seta do Norte, textos e imagens numa folha A4;</li><li>Precisa de pelo menos uma camada.</li></ul>"},
     {sel:["#b-aprox","#b-afast"],t:"Aproximar e Afastar",x:"Clique em um dos botões e depois no mapa para dar zoom mais perto ou mais longe."},
-    {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"Voltam ou repetem as últimas ações no mapa. Atalhos: <b>Ctrl+Z</b> e <b>Ctrl+Y</b>."},
-    {sel:"#b-regua",t:"Régua",x:"Mede distâncias: clique nos pontos do mapa e o resultado aparece na tela. Fica ativa quando há camadas."},
-    {sel:"#b-tabela",t:"Tabela de atributos",x:"Abre a tabela da <b>camada ativa</b>. Nela você seleciona linhas, inverte a seleção, dá zoom na seleção, adiciona e exclui colunas e exclui feições."},
-    {sel:"#b-calc",t:"Calcular",x:"<b>Calculadora de campo</b>: cria ou atualiza um campo da tabela a partir de uma expressão, como na calculadora de campo do QGIS."},
-    {sel:"#b-proj",t:"Projeções",x:"Mostra ou esconde as <b>opções de projeção</b> do mapa. Ao ligar, aparece no canto superior esquerdo do mapa o botão com o nome da projeção e a lista se abre: escolha, por exemplo, Web Mercator, SIRGAS 2000 ou UTM. A projeção muda o desenho das feições."},
-    {sel:"#b-selec",t:"Selecionar feição",x:"Clique nas feições do mapa para selecioná-las (elas ficam amarelas). Segure Shift ou Ctrl para escolher várias. Clique de novo no botão para sair."},
+    {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"<p>Voltam ou repetem as últimas ações no mapa. Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>"},
+    {sel:"#b-regua",t:"Régua",x:"<p>Mede no mapa. Fica ativa quando há camadas.</p><ul><li>Aba <b>Traçar</b>: clique nos pontos e veja distância entre eles;</li><li>Aba <b>Feição</b>: clique numa feição de qualquer camada e veja:<ul><li>Polígono: área e perímetro;</li><li>Linha: comprimento;</li><li>Ponto: coordenadas;</li><li>Círculo desenhado: raio, diâmetro e área.</li></ul></li></ul>"},
+    {sel:"#b-tabela",t:"Tabela de atributos",x:"<p>Abre a tabela da <b>camada ativa</b>. Nela você pode:</p><ul><li>Selecionar linhas, inverter a seleção e dar zoom na seleção;</li><li>Adicionar e excluir colunas;</li><li>Excluir feições.</li></ul>"},
+    {sel:"#b-calc",t:"Calcular",x:"<b>Calculadora de campo</b>: cria ou atualiza um campo da tabela a partir de uma expressão."},
+    {sel:"#b-proj",t:"Projeções",x:"<p>Mostra ou esconde as <b>opções de projeção</b> do mapa.</p><ul><li>Ao ligar, aparece no canto superior esquerdo do mapa o botão com o nome da projeção, e a lista se abre;</li><li>Escolha, por exemplo, Web Mercator, SIRGAS 2000 ou UTM;</li><li>A projeção muda o desenho das feições.</li></ul>"},
+    {sel:"#b-selec",t:"Selecionar feição",x:"<ul><li>Clique nas feições do mapa para selecioná-las (elas ficam amarelas);</li><li>Segure Shift ou Ctrl para escolher várias;</li><li>Clique de novo no botão para sair.</li></ul>"},
     {sel:"#b-desselec",t:"Desselecionar",x:"Limpa a seleção de todas as feições, de todas as camadas."},
-    {sel:"#b-id",t:"Identificar feição",x:"Clique numa feição do mapa para ver todos os atributos dela. Clique de novo no botão para sair desse modo."},
+    {sel:"#b-id",t:"Identificar feição",x:"<ul><li>Clique numa feição do mapa para ver todos os atributos dela;</li><li>Clique de novo no botão para sair desse modo.</li></ul>"},
     {sel:"#b-exp-sel",t:"Exportar seleção",x:"Exporta só as feições selecionadas (de todas as camadas) como shapefile em <b>.zip</b>."},
-    {sel:"#b-remover",t:"Remover feição",x:"Apaga do mapa as feições selecionadas. Selecione antes só o que deseja remover; se errar, use <b>Desfazer</b>."},
-    {t:"Pronto!",x:"O caminho é este: <b>1)</b> adicione camadas, <b>2)</b> ajuste cores e rótulos em Propriedades, <b>3)</b> explore e edite com as ferramentas, <b>4)</b> salve, <b>5)</b> monte o <b>Layout</b> para imprimir. Para rever este tutorial, abra o menu <b>Ajuda</b>."}
+    {sel:"#b-remover",t:"Remover feição",x:"<ul><li>Apaga do mapa as feições selecionadas;</li><li>Selecione antes só o que deseja remover;</li><li>Se errar, use <b>Desfazer</b>.</li></ul>"},
+    {t:"Pronto!",x:"<p>O caminho é este:</p><ol><li>Adicione camadas;</li><li>Ajuste cores e rótulos em Propriedades (duplo clique na camada);</li><li>Explore e edite com as ferramentas;</li><li>Salve;</li><li>Monte o <b>Layout</b> para imprimir.</li></ol><p>Para rever este tutorial, abra o menu <b>Ajuda</b>.</p>"}
   ];
   window.PASSOS_TUTORIAL_MAPA=PASSOS_TUTORIAL_MAPA;
-  function abrirTutorialMapa(){if(window.gisTour)window.gisTour.iniciar(PASSOS_TUTORIAL_MAPA)}
+  /* ---- Tutorial: continuação nas Propriedades da camada (a janela abre e troca de aba sozinha) ---- */
+  var tutCamId=null,tutDemo=null;
+  // Camada de exemplo, só para a janela de Propriedades ter o que mostrar quando o mapa está vazio.
+  // Ela NÃO entra na lista de camadas nem no mapa: só existe enquanto o tutorial roda.
+  function tutCamadaExemplo(){
+    function pg(x,y,n,cod,pop){return{type:"Feature",properties:{NOME:n,CODIGO:cod,POPULACAO:pop},geometry:{type:"Polygon",coordinates:[[[x,y],[x+0.2,y],[x+0.2,y+0.2],[x,y+0.2],[x,y]]]}}}
+    return{id:"tut-exemplo",name:"Camada de exemplo",color:"#3388cc",visible:true,isRaster:false,sel:new Set(),leaf:null,groupId:null,symbology:null,labeling:null,
+      geojson:{type:"FeatureCollection",features:[pg(-36.2,-9.6,"Área A","01",1200),pg(-36.0,-9.6,"Área B","02",3400),pg(-36.2,-9.4,"Área C","03",800)]}};
+  }
+  function tutCamada(){
+    var r=camadaAtiva()||camadas.filter(function(x){return !x.isRaster})[0]||camadas[0]||null;
+    if(r){tutDemo=null;return r}
+    return tutDemo||(tutDemo=tutCamadaExemplo());
+  }
+  function tutFechaProp(){fecharPropriedades()}
+  function tutFechaMenu(){fecharMenu();delete menu.dataset.tut}
+  // Abre o menu do botão direito da camada só para mostrar (os itens não executam nada).
+  // Sem camadas no mapa, usa a camada de exemplo e o menu aparece no topo da lista.
+  function tutAbreMenuCamada(){
+    if(!menu.hidden&&menu.dataset.tut==="1")return; // já está aberto (o balão é reposicionado várias vezes)
+    var c=tutCamada();
+    if(!c)return;
+    var itens=itensLinhaCamada(c).map(function(it){return it==="-"?it:Object.assign({},it,{f:function(){}})});
+    // O menu abre AO LADO da lista (à direita), para a lista de camadas continuar visível e destacada.
+    var r=document.querySelector("aside.camadas").getBoundingClientRect();
+    menu.dataset.tut="1"; // deixa o menu mais estreito (ver CSS), para sobrar espaço ao balão
+    abrirMenu(r.right+8,Math.max(r.top,6),itens);
+  }
+  function tutFim(){fecharPropriedades();tutFechaMenu();tutDemo=null}
+  function tutAfastaJanela(){ // deixa espaço à direita da janela para o balão
+    if(innerWidth>=900&&!matchMedia("(pointer:coarse) and (max-width:640px)").matches){
+      var j=byId("lp-janela");j.style.left=Math.max(8,Math.round((innerWidth-946)/2))+"px";j.style.transform="none";
+    }
+  }
+  // Abre a janela (se preciso), vai para a aba pedida e, na Simbologia, mostra só a seção explicada.
+  // Só mexe na tela: nada é gravado na camada.
+  function tutProp(aba,modo){
+    var c=camadaPorId(tutCamId);
+    if(!c)return;
+    if(byId("lp").hidden||propId!==c.id){
+      abrirPropriedades(c,aba);
+      tutAfastaJanela();
+    }
+    selecionarAba(aba);
+    if(c.isRaster)return;
+    if(aba==="simb"){
+      if(!modo||modo==="real"){mostrarCamposProp();byId("lp-tipo").value=propDraft.renderer}
+      else{
+        var cat=modo==="cat",gr=modo==="grad",pv=document.querySelector("#lp .lp-prev");
+        byId("lp-simples").hidden=cat||gr;byId("lp-nota-nenhum").hidden=true;
+        byId("lp-cat").hidden=!cat;byId("lp-grad").hidden=!gr;byId("lp-base").hidden=!(cat||gr);
+        if(pv)pv.hidden=cat||gr;
+        byId("lp-tipo").value=cat?"categorized":gr?"graduated":"single";
+      }
+    }else if(aba==="rot"){var rc=byId("rot-corpo");if(rc)rc.hidden=false;mostrarRotNum(c)} // mostra os campos mesmo com rótulos desligados (o "Formato numérico" só se o campo for numérico; o passo dele força a exibição)
+  }
+  function tutGrupoRot(tit){
+    var gs=document.querySelectorAll("#lp-rot section.rot-grupo");
+    for(var i=0;i<gs.length;i++){
+      var t=gs[i].querySelector(".rot-gt,.rot-av");
+      if(t&&t.textContent.replace(/^[\s\u25B8\u25BE]+/,"").indexOf(tit)===0)return gs[i];
+    }
+    return null;
+  }
+  function tutRolaTopo(e){if(!e)return;try{e.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"})}catch(x){try{e.scrollIntoView(true)}catch(y){}}}
+  function tutPassoRot(t,x,tits,extra){
+    function grupos(){return tits.map(tutGrupoRot).filter(Boolean)}
+    return{sempre:true,pos:"dir",t:t,x:x,sel:grupos,antes:function(){tutProp("rot");if(extra)extra();tutRolaTopo(grupos()[0])}};
+  }
+  function passosPropTutorial(cam,soProp){
+    var c=cam||tutCamada();tutCamId=c?c.id:null;
+    var P=[];
+    P.push({sempre:true,pos:"dir",sel:"#lp-janela",t:"Propriedades da camada",antes:function(){tutProp("simb","real")},
+      x:"<p>Cada camada tem uma janela de <b>Propriedades</b>, onde você muda como ela é desenhada. "+(soProp?"Esta é a janela da camada <b>"+esc(c.name)+"</b>":"Ela acabou de abrir"+(c===tutDemo?", com uma <b>camada de exemplo</b> só para mostrar como é (nada foi adicionado ao mapa)":", com a camada <b>"+esc(c.name)+"</b>"))+".</p><p>Para abrir sozinho:</p><ul><li><b>Duplo clique</b> na camada;</li><li><b>Botão direito &gt; Propriedades…</b>;</li><li><b>Ctrl+Shift+P</b> com a camada selecionada.</li></ul>"});
+    P.push({sempre:true,pos:"dir",sel:["#lp-barra","#lp .lp-abas"],t:"A janela de Propriedades",antes:function(){tutProp("simb","real")},
+      x:"<ul><li>Tem três abas: <b>Informação</b>, <b>Simbologia</b> e <b>Rótulos</b> (camadas raster não têm Rótulos);</li><li>Dá para <b>arrastar</b> a janela pela barra de título e deixá-la aberta enquanto usa o mapa;</li><li>O que você muda aparece no mapa na hora, como prévia, mas só vale de verdade ao clicar em <b>Aplicar</b>;</li><li><b>Cancelar</b> ou fechar a janela faz a prévia sumir e o mapa voltar ao que era;</li><li>Clicar em outra camada da lista faz a janela passar a mostrar a dela.</li></ul>"});
+    P.push({sempre:true,pos:"dir",sel:["#aba-info","#lp-info"],t:"Aba Informação",antes:function(){tutProp("info")},
+      x:"<p>Só para consulta:</p><ul><li><b>Nome</b>;</li><li><b>Tipo de geometria</b> (ponto, linha ou polígono);</li><li><b>Número de feições</b>;</li><li><b>Extensão</b> (oeste, sul, leste e norte);</li><li><b>CRS</b>;</li><li>Se a camada está <b>visível</b>.</li></ul><p>Nos rasters aparecem também as dimensões em pixels e o número de bandas.</p>"});
+    if(c.isRaster){
+      P.push({sempre:true,pos:"dir",sel:"#lp-rsimb",t:"Simbologia do raster",antes:function(){tutProp("simb")},
+        x:"<p>Em camadas raster (.tif) a aba <b>Simbologia</b> é diferente.</p><ul><li><b>Tipo de renderização</b>: multibanda colorida, banda simples em tons de cinza ou banda simples em falsa-cor (com <b>gradiente de cores</b>, <b>modo</b> e número de <b>classes</b>);</li><li><b>Realce de contraste</b>: define os valores mínimo e máximo mostrados;</li><li><b>Reamostragem</b>.</li></ul>"});
+    }else{
+      P.push({sempre:true,pos:"dir",t:"Aba Simbologia: tipo de símbolo",antes:function(){tutProp("simb","real")},
+        sel:function(){return[byId("aba-simb"),byId("lp-tipo").parentNode]},
+        x:"<p>A aba <b>Simbologia</b> define as cores e o desenho das feições. Em <b>Tipo de símbolo</b> escolha:</p><ul><li><b>Sem símbolos</b>: a camada fica na lista, mas não é desenhada;</li><li><b>Símbolo simples</b>: todas as feições iguais;</li><li><b>Categorizado</b>: uma cor para cada valor de um campo;</li><li><b>Graduado</b>: cores por faixas de um campo numérico.</li></ul>"});
+      P.push({sempre:true,pos:"dir",sel:["#lp #lp-simb .lp-prev","#lp-simples"],t:"Símbolo simples",antes:function(){tutProp("simb","single")},
+        x:"<p>A prévia mostra como fica.</p><ul><li><b>Preenchimento</b>: <b>cor</b>, <b>diâmetro</b> (só para pontos), <b>estilo</b> (sólido, hachuras e tramas ou, em polígonos, uma <b>imagem</b> sua) e <b>opacidade</b>;</li><li><b>Contorno</b>: <b>cor</b>, <b>espessura</b>, <b>estilo do traço</b> (contínuo, tracejado, pontilhado…) e <b>estilo da união</b> (chanfrado, pontiagudo ou arredondado);</li><li>Linhas só têm o traço.</li></ul>"});
+      P.push({sempre:true,pos:"dir",sel:"#lp-cat",t:"Categorizado",antes:function(){tutProp("simb","cat")},
+        x:"<ul><li>Escolha o <b>campo</b> (por exemplo, o nome do estado) e a <b>rampa de cores</b>;</li><li>Clique em <b>Classificar</b>: cada valor diferente vira uma classe com cor própria.</li></ul><p>Na tabela de classes você pode:</p><ul><li><b>Marcar ou desmarcar</b> uma classe (para mostrá-la ou escondê-la);</li><li>Trocar a <b>cor</b>, o <b>valor</b> e a <b>legenda</b>, ou excluí-la;</li><li>Usar <b>Adicionar</b>, <b>Excluir não usadas</b> e <b>Excluir todas</b> para cuidar da lista;</li><li>Usar “Todos os outros valores” para pintar o que não tem classe própria.</li></ul><p>Mais abaixo, contorno e opacidade valem para todas as classes.</p>"});
+      P.push({sempre:true,pos:"dir",sel:"#lp-grad",t:"Graduado",antes:function(){tutProp("simb","grad")},
+        x:"<p>Serve para campos <b>numéricos</b>. Escolha:</p><ul><li>O <b>campo</b>;</li><li>O <b>modo</b> de dividir os valores (intervalo igual, quartil, quebras naturais, quebras suaves, desvio padrão, intervalo fixo ou logarítmico);</li><li>O número de <b>classes</b>;</li><li>As <b>casas decimais</b> da legenda;</li><li>A <b>rampa de cores</b>.</li></ul><p>Depois clique em <b>Classificar</b>: as faixas aparecem na tabela, onde dá para mudar cores e legendas, esconder, adicionar ou excluir classes.</p>"});
+      P.push({sempre:true,pos:"dir",t:"Aba Rótulos",antes:function(){tutProp("rot");tutRolaTopo(document.querySelector("#lp-rot > .rot-grupo"))},
+        sel:function(){return[byId("aba-rot"),document.querySelector("#lp-rot > .rot-grupo")].filter(Boolean)},
+        x:"<p>Rótulos são textos escritos sobre as feições (por exemplo, o nome de cada município).</p><ul><li>Em <b>Rótulos</b>, escolha <b>Rótulos individuais</b>;</li><li>Em <b>Valor (campo)</b>, escolha qual coluna da tabela vira o texto;</li><li>As opções abaixo só aparecem depois de ligar os rótulos;</li><li>As mudanças surgem no mapa na hora.</li></ul>"});
+      P.push(tutPassoRot("Rótulos: formato numérico","<p>Quando a coluna escolhida em <b>Valor (campo)</b> é um <b>número</b>, aparece este grupo (em colunas de texto ele fica escondido). Nele você pode:</p><ul><li>Marcar <b>Padrão brasileiro</b>: ponto a cada 3 dígitos e vírgula nos decimais (1.234,56);</li><li>Escolher as <b>casas decimais</b>, digitando ou usando as setas: o número é <b>arredondado</b> (com 2 casas, 1,005 vira 1,01);</li><li>Descer abaixo do 0 para chegar ao <b>∞</b>, que mostra <b>todas as casas</b> (é o padrão);</li><li>As casas decimais valem <b>com ou sem</b> o padrão brasileiro.</li></ul>",["Formato numérico"],function(){var g=byId("rot-num-grupo");if(g)g.hidden=false}));
+      P.push(tutPassoRot("Rótulos: texto","<p>Escolha:</p><ul><li>A <b>fonte</b>;</li><li>O <b>tamanho</b> (em pontos, milímetros ou pixels);</li><li>A <b>cor</b> e a <b>opacidade</b>;</li><li>Os estilos <b>negrito</b>, <b>itálico</b>, <b>sublinhado</b> e <b>tachado</b>.</li></ul>",["Texto"]));
+      P.push(tutPassoRot("Rótulos: formatação","<ul><li>Transforme em <b>MAIÚSCULAS</b>, minúsculas ou Primeira Maiúscula;</li><li><b>Quebre</b> textos longos em várias linhas a cada certo número de caracteres;</li><li>Defina o <b>alinhamento</b>;</li><li>Ajuste o <b>espaço entre letras e entre palavras</b>.</li></ul>",["Formatação"]));
+      P.push(tutPassoRot("Rótulos: buffer","<p>O <b>buffer</b> desenha um contorno em volta das letras, o que ajuda a lê-las sobre fundos coloridos ou cheios de detalhes.</p><ul><li>Marque <b>Desenhar buffer</b> para ligar;</li><li>Ajuste o <b>tamanho</b>, a <b>cor</b> e a <b>opacidade</b>.</li></ul>",["Buffer"]));
+      P.push(tutPassoRot("Rótulos: fundo","<p>O <b>fundo</b> coloca uma caixa atrás do texto.</p><ul><li>Marque <b>Desenhar fundo</b> para ligar;</li><li>Ajuste a <b>cor</b>, as <b>margens</b> (X e Y), o <b>raio</b> dos cantos (para arredondá-los) e a <b>opacidade</b>.</li></ul>",["Fundo"]));
+      P.push(tutPassoRot("Rótulos: sombra","<p>A <b>sombra</b> dá destaque ao texto.</p><ul><li>Marque <b>Desenhar sombra</b> para ligar;</li><li>Ajuste o <b>ângulo</b>, a <b>distância</b>, o <b>desfoque</b>, a <b>cor</b> e a <b>opacidade</b>.</li></ul>",["Sombra"]));
+      P.push(tutPassoRot("Rótulos: posição","<p>Em <b>Posição</b> você escolhe onde o rótulo fica em relação à feição:</p><ul><li>Pontos: acima, abaixo, ao lado ou no centro;</li><li>Linhas: deslocado da linha;</li><li>Polígonos: deslocado do centro;</li><li>Em todos dá para somar um deslocamento em milímetros.</li></ul>",["Posição"]));
+      P.push(tutPassoRot("Rótulos: avançado","<p>Clique em <b>Avançado</b> para abrir. Dá para:</p><ul><li>Mostrar os rótulos só <b>entre dois níveis de zoom</b>;</li><li>Permitir ou não que um rótulo <b>sobreponha</b> outro (desligado, o programa evita que um cubra o outro);</li><li>Ligar a <b>linha de chamada</b>, que liga um rótulo deslocado à sua feição.</li></ul>",["Avançado"],function(){var b=byId("rot-av-btn");if(b&&b.getAttribute("aria-expanded")!=="true")b.click()}));
+    }
+    return P;
+  }
+  function listaTutorialMapa(){
+    var b=PASSOS_TUTORIAL_MAPA,ult=Object.assign({},b[b.length-1],{antes:tutFechaProp}),pre=b.slice(0,-1),pen=pre.length-1;
+    pre[pen]=Object.assign({},pre[pen],{antes:tutFechaProp}); // voltando do passo das Propriedades, a janela fecha
+    return pre.concat(passosPropTutorial(),[ult]);
+  }
+  // Ao (re)abrir o tutorial, fecha o que estiver aberto por cima do mapa: Propriedades, tabela de atributos, menu de contexto, lista de projeções, balões do mapa e ferramentas ligadas.
+  function tutFechaTudo(){
+    try{fecharPropriedades()}catch(e){}
+    try{if(!tabEl.hidden)mostrarTabela(false)}catch(e){}
+    try{fecharMenu()}catch(e){}
+    try{if(typeof fechaPopProj==="function")fechaPopProj(false)}catch(e){}
+    try{if(map)map.closePopup()}catch(e){}
+    try{pararModos()}catch(e){}
+  }
+  function abrirTutorialMapa(){
+    if(!window.gisTour||window.gisTour.ativo())return;
+    tutFechaTudo();
+    window.gisTour.iniciar(listaTutorialMapa(),tutFim);
+  }
+  // Botão "?" da janela de Propriedades: mostra só a parte das Propriedades do tutorial, com a janela que já está aberta.
+  // Ao terminar, a janela volta ao que estava (aba, campos, posição) e continua aberta, sem perder o que foi digitado.
+  function abrirTutorialProp(){
+    if(!window.gisTour||window.gisTour.ativo())return;
+    var c=camadaPorId(propId);
+    if(!c||byId("lp").hidden)return;
+    var j=byId("lp-janela"),est={l:j.style.left,t:j.style.top,tr:j.style.transform},aba=propAba,
+        bAv=byId("rot-av-btn"),avAberto=!!bAv&&bAv.getAttribute("aria-expanded")==="true";
+    tutAfastaJanela();
+    window.gisTour.iniciar(passosPropTutorial(c,true),function(){
+      tutDemo=null;
+      if(byId("lp").hidden||propId!==c.id)return;
+      if(!c.isRaster){
+        mostrarCamposProp();byId("lp-tipo").value=propDraft.renderer;mostrarRot();
+        var b=byId("rot-av-btn");if(b&&!avAberto&&b.getAttribute("aria-expanded")==="true")b.click();
+      }
+      selecionarAba(aba);
+      j.style.left=est.l;j.style.top=est.t;j.style.transform=est.tr;
+    });
+  }
+  byId("lp-ajuda").addEventListener("click",abrirTutorialProp);
   function ofertaTutorialMapa(){
     if(!window.gisTour||byId("mapa").hidden)return;
-    window.gisTour.oferecer("mapa",{titulo:"Quer um tutorial rápido?",texto:"Posso mostrar, com balões e destacando cada parte da tela, como o SigJr funciona: desde adicionar camadas até o que cada ferramenta faz."},abrirTutorialMapa);
+    window.gisTour.oferecer("mapa",{titulo:"Quer um tutorial rápido?",texto:"Posso mostrar, com balões e destacando cada parte da tela, como o SigJr funciona:<ul><li>Desde adicionar camadas;</li><li>Até o que cada ferramenta faz;</li><li>E como ajustar cores e rótulos nas Propriedades.</li></ul>"},abrirTutorialMapa);
   }
   /* ---- Ajuda > Sobre o projeto ---- */
   function abrirSobre(){
@@ -5149,11 +5759,11 @@ const POINT_ANCHOR_TO_DIRECTION = {
       +'<li>Gabriel Cavalcante Soares Oliveira &ndash; <a href="mailto:gabriel.soares@igdema.ufal.br">gabriel.soares@igdema.ufal.br</a></li></ul>'
       +'<h3>Objetivo</h3><p>Um SIG simples, que roda direto no navegador e não precisa de instalação, para visualizar, editar e analisar dados geoespaciais e montar mapas prontos para impressão.</p>'
       +'<h3>O que ele faz</h3><ul><li>Adiciona camadas vetoriais e raster (como shapefile, GeoPackage e GeoTIFF), com cores, simbologia e rótulos.</li>'
-      +'<li>Tabela de atributos, seleção e identificação de feições, calculadora de campo e régua.</li>'
+      +'<li>Tabela de atributos, seleção e identificação de feições, calculadora de campo e régua (distâncias e medidas das feições).</li>'
       +'<li>Desenho de feições e geoprocessamento (buffer, recorte, união, interseção, dissolver e outros).</li>'
       +'<li>Exporta a seleção em shapefile (.zip) e salva o mapa.</li>'
       +'<li>Layout em A4 com mapa, legenda, escala, seta do Norte, textos e imagens.</li></ul>'
-      +'<h3>Tecnologias</h3><p>HTML, CSS e JavaScript, com as bibliotecas Leaflet 1.9.4, Leaflet.draw 1.0.4, Turf.js 6.5.0, georaster 1.6.0, georaster-layer-for-leaflet 3.10.0, JSZip 3.10.1, shp.js 6.2.0 e sql.js 1.10.3. Fonte Atkinson Hyperlegible.</p>'
+      +'<h3>Tecnologias</h3><p>HTML, CSS e JavaScript, com as bibliotecas Leaflet 1.9.4, Leaflet.draw 1.0.4, Turf.js 6.5.0, GeographicLib 2.0.0, georaster 1.6.0, georaster-layer-for-leaflet 3.10.0, JSZip 3.10.1, shp.js 6.2.0 e sql.js 1.10.3. Fonte Atkinson Hyperlegible.</p>'
       +'<h3>Malhas do mundo</h3><p>Os limites dos países (escala 1:10 milhões) vêm do <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>, em domínio público.</p>'
       +'<h3>Créditos dos mapas de fundo</h3><p>Os mapas de fundo vêm de serviços de terceiros, carregados pela internet, e seguem os termos de uso de cada provedor.</p>'
       +'<ul><li><b>OpenStreetMap</b>: © contribuidores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, com dados sob a licença ODbL. Estilos: Humanitário (HOT) e França (nomes locais), com hospedagem da OSM França; Ciclismo (CyclOSM); Transporte público (ÖPNVKarte, memomaps.de); Topográfico (OpenTopoMap), com dados SRTM e estilo © OpenTopoMap (CC-BY-SA).</li>'
@@ -5212,7 +5822,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
         '<polygon class="ex-b" points="20,70 35,30 85,20 105,60 75,85"/><g class="ex-pt"><circle cx="20" cy="70" r="4"/><circle cx="35" cy="30" r="4"/><circle cx="60" cy="50" r="4"/><circle cx="85" cy="20" r="4"/><circle cx="105" cy="60" r="4"/><circle cx="75" cy="85" r="4"/><circle cx="50" cy="68" r="4"/></g>')};
     E.diferenca={t:'Diferença',d:'Camada A menos a camada B: sobra só o que está em A e não se sobrepõe a B.',
       svg:par(AB,'<polygon class="ex-ra" points="'+A+'" fill-opacity=".75" mask="url(#ex-md)"/><polygon class="ex-ol ex-olb" points="'+B+'"/>',maskD)};
-    E.dissolver={t:'Dissolver',d:'Funde várias feições em uma só e apaga as divisas internas. Com um campo escolhido, funde só as que têm o mesmo valor.',
+    E.dissolver={t:'Dissolver',d:'Funde várias feições em uma só e apaga as divisas internas. Com um campo escolhido, funde as que têm o mesmo valor, mesmo separadas, em uma feição única (multipolígono).',
       svg:par('<rect class="ex-a" x="14" y="20" width="50" height="30"/><rect class="ex-a" x="64" y="20" width="50" height="30"/><rect class="ex-a" x="14" y="50" width="50" height="30"/><rect class="ex-a" x="64" y="50" width="50" height="30"/>',
         '<rect class="ex-ra" x="14" y="20" width="100" height="60" fill-opacity=".75"/>')};
     E.intersecao={t:'Interseção',d:'Guarda apenas a área onde as camadas A e B se sobrepõem. O resto de cada camada é descartado.',
@@ -5224,6 +5834,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
     E.eliminar={t:'Eliminar polígonos selecionados',d:'O polígono selecionado (em destaque) é fundido ao vizinho com quem divide a maior fronteira. Aqui, ele se junta ao de cima.',
       svg:par('<rect class="ex-a" x="12" y="18" width="60" height="64"/><rect class="ex-a" x="72" y="18" width="46" height="30"/><rect class="ex-b" x="72" y="48" width="46" height="34"/>',
         '<rect class="ex-a" x="12" y="18" width="60" height="64"/><rect class="ex-ra" x="72" y="18" width="46" height="64" fill-opacity=".75"/>')};
+    E.limpar={t:'Limpar geometria',d:'Apaga os traços, pontos e frestas minúsculos que ficam dentro das feições (comuns depois de dissolver) e mantém o polígono principal.',
+      svg:par('<rect class="ex-a" x="12" y="18" width="106" height="64"/><line class="ex-ln" x1="30" y1="40" x2="62" y2="32" style="stroke-width:2"/><g class="ex-pt"><circle cx="80" cy="60" r="2.5"/><circle cx="46" cy="66" r="2.5"/><circle cx="98" cy="38" r="2.5"/></g>',
+        '<rect class="ex-ra" x="12" y="18" width="106" height="64" fill-opacity=".75"/>')};
     return E;
   })();
   var MENUS=[
@@ -5239,7 +5852,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       {sec:"Geoprocessamento"},
       {r:"Buffer…",f:runBuffer,ex:"buffer"},{r:"Recortar…",f:runClip,ex:"recortar"},{r:"Fecho convexo…",f:runConvexHull,ex:"convexo"},{r:"Diferença…",f:runDifference,ex:"diferenca"},
       {r:"Dissolver…",f:runDissolve,ex:"dissolver"},{r:"Interseção…",f:runIntersect,ex:"intersecao"},{r:"Diferença simétrica…",f:runSymmetricalDifference,ex:"simetrica"},{r:"União…",f:runUnion,ex:"uniao"},
-      "-",{r:"Eliminar polígonos selecionados…",f:runEliminateSelected,ex:"eliminar"}]},
+      "-",{r:"Eliminar polígonos selecionados…",f:runEliminateSelected,ex:"eliminar"},{r:"Limpar geometria…",f:runLimparGeometria,ex:"limpar"}]},
     {n:"Tema",it:(window.gisTema?window.gisTema.lista:["claro"]).map(function(k){
       return {r:function(){return (window.gisTema&&window.gisTema.get()===k?"\u2713 ":"\u2003 ")+window.gisTema.nome(k)},f:function(){window.gisTema.set(k)}};
     })},
@@ -5413,6 +6026,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
   /* ---- Seleção na lista de camadas ---- */
   function cliqueCamada(c,e){
     var multi=e.ctrlKey||e.metaKey,faixa=e.shiftKey;
+    if(!multi)fundoSelRef=null;
     if(faixa&&ancora!=null){
       var ids=linhasVisiveis().filter(function(t){return t.t==="c"}).map(function(t){return t.c.id});
       var a=ids.indexOf(ancora),b=ids.indexOf(c.id);
@@ -5431,7 +6045,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     var mem=camadas.filter(function(c){return c.groupId===g.id});
     if(!mem.length)return;
     var multi=e.ctrlKey||e.metaKey;
-    if(!multi)selIds=new Set();
+    if(!multi){selIds=new Set();fundoSelRef=null}
     mem.forEach(function(c){selIds.add(c.id)});
     ativaId=mem[mem.length-1].id;ancora=ativaId;
     renderCamadas();atualizarBotoes();
@@ -5903,11 +6517,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
     }catch(err){console.error(err);aviso("Erro ao exportar: "+err.message)}
   }
   async function removerSelecionadas(){
-    var ids=Array.from(selIds).filter(function(id){return camadaPorId(id)});
-    if(!ids.length){aviso("Selecione uma camada primeiro.");return}
-    var msg=(ids.length===1?"Remover a camada \""+camadaPorId(ids[0]).name+"\"?":"Remover as "+ids.length+" camadas selecionadas?")+" ATENÇÃO: essa ação NÃO pode ser desfeita. "+(ids.length===1?"A camada será apagada":"As camadas serão apagadas")+" da memória e o histórico de Desfazer será limpo.";
-    var r=await dialogo({titulo:"Remover camada"+(ids.length>1?"s":""),msg:msg,ok:"Remover",perigo:true});
+    var ids=Array.from(selIds).filter(function(id){return camadaPorId(id)}),comFundo=fundoSelecionado(),tot=ids.length+(comFundo?1:0);
+    if(!tot){aviso("Selecione uma camada primeiro.");return}
+    var nomeUnico=ids.length?camadaPorId(ids[0]).name:"Mapa de fundo — "+FUNDOS[fundo.k].nome;
+    var msg=(tot===1?"Remover "+(ids.length?"a camada ":"o ")+"\""+nomeUnico+"\"?":"Remover "+(comFundo?"os "+tot+" itens":"as "+tot+" camadas")+" selecionad"+(comFundo?"os":"as")+"?")+" ATENÇÃO: essa ação NÃO pode ser desfeita. "+(tot===1?(ids.length?"A camada será apagada":"O mapa de fundo será removido"):(comFundo?"Os itens serão apagados":"As camadas serão apagadas"))+" da memória e o histórico de Desfazer será limpo.";
+    var r=await dialogo({titulo:comFundo&&!ids.length?"Remover mapa de fundo":"Remover camada"+(tot>1?"s":""),msg:msg,ok:"Remover",perigo:true});
     if(!r)return;
+    if(comFundo){aplicarFundo(null);fundoSelRef=null}
     camadas=camadas.filter(function(c){
       if(ids.indexOf(c.id)>-1){map.removeLayer(c.leaf);clearLabelAnchors(c.id);soltaRenderer(c);return false}
       return true;
@@ -5919,7 +6535,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     ids.forEach(function(id){rasterCache.delete(id)});
     hist={pilha:[],i:-1,max:5,E:null};
     aposMudar(false,true);
-    aviso(ids.length===1?"Camada removida. Essa ação não pode ser desfeita.":ids.length+" camadas removidas. Essa ação não pode ser desfeita.");
+    aviso(tot===1?(ids.length?"Camada removida.":"Mapa de fundo removido.")+" Essa ação não pode ser desfeita.":tot+" itens removidos. Essa ação não pode ser desfeita.");
   }
 
   /* ---- Janelinha de pergunta (confirmar / pedir um nome) ---- */
@@ -6000,7 +6616,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     menu.style.top=Math.max(6,Math.min(y,window.innerHeight-hh-6))+"px";
     var p=menu.querySelector("button:not(:disabled)");if(p)p.focus();
   }
-  document.addEventListener("pointerdown",function(e){if(!menu.hidden&&!menu.contains(e.target))fecharMenu()},true);
+  document.addEventListener("pointerdown",function(e){if(!menu.hidden&&!menu.contains(e.target)&&!(menu.dataset.tut&&e.target.closest&&e.target.closest("#tur-bal")))fecharMenu()},true); // (no tutorial, clicar no balão não fecha o menu de exemplo)
   document.addEventListener("keydown",function(e){
     if(menu.hidden)return;
     if(e.key==="Escape"){e.preventDefault();fecharMenu();return}
@@ -6022,6 +6638,10 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function menuLinhaCamada(c,x,y){
     if(!selIds.has(c.id)){selIds=new Set([c.id]);ancora=c.id}
     ativaId=c.id;renderCamadas();atualizarBotoes();
+    abrirMenu(x,y,itensLinhaCamada(c));
+  }
+  // Itens do menu da camada (o tutorial usa a mesma lista para mostrar o menu sem executar nada).
+  function itensLinhaCamada(c){
     var n=selIds.size,plural=n>1,emGrupo=camadas.some(function(k){return selIds.has(k.id)&&k.groupId!=null});
     var alvoIds=camadas.filter(function(k){return selIds.has(k.id)}).map(function(k){return k.id});
     var itens=[
@@ -6046,7 +6666,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       {r:"Exportar seleção de todas as camadas",off:!totalSelecionadas(),f:exportarSelecaoTodas},"-",
       {r:plural?"Remover "+n+" camadas":"Remover camada",perigo:true,f:removerSelecionadas}
     ]);
-    abrirMenu(x,y,itens);
+    return itens;
   }
   function menuGrupo(g,x,y){
     var mem=camadas.filter(function(c){return c.groupId===g.id}),alg=mem.some(function(c){return c.visible});
@@ -6104,7 +6724,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     osm:{rot:"OpenStreetMap",fundo:true,vars:["osm","osm-hot","osm-topo","osm-cyclo","osm-fr","osm-transp","osm-claro","osm-escuro"]},
     esri:{rot:"Esri (satélite e mapas)",fundo:true,vars:["esri","esri-rotulos","esri-clarity","esri-ruas","esri-topo","esri-natgeo","esri-claro","esri-escuro"]},
     eox:{rot:"Satélite — Sentinel-2 (EOX)",fundo:true,vars:["eox","eox2020","eox2019","eox2018"]},
-    arquivo:{rot:"Arquivo do meu computador (.zip, .gpkg, .tif)"}
+    arquivo:{rot:"Arquivo do meu computador (.zip, .kml, .csv, .txt, .xlsx, .ods, .gpkg, .tif)"}
   };
   var GRUPOS_ADD=[["Malhas do IBGE",["brasil","regioes","estados"]],["Malhas do mundo (Natural Earth)",["mundo"]],["Mapas virtuais (mapa de fundo)",["osm","esri","eox"]],["Do meu computador",["arquivo"]]];
   var A_OSM="© contribuidores do <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a>",A_ESRI="Esri, Maxar, Earthstar Geographics e a comunidade GIS",A_CARTO=A_OSM+" © <a href='https://carto.com/attributions'>CARTO</a>";
@@ -6146,7 +6766,14 @@ const POINT_ANCHOR_TO_DIRECTION = {
       if(fundo.visible&&projAtual==="3857")fundoLeaf.addTo(map);
     }
     var row=byId("fundo-row");row.hidden=!fundo;
-    if(fundo){byId("fundo-nome").textContent="Fundo: "+FUNDOS[fundo.k].nome+(projAtual==="3857"?"":" (não aparece nesta projeção)");byId("fundo-vis").textContent=fundo.visible?"Ocultar":"Mostrar"}
+    if(fundo){
+      var txt="Fundo: "+FUNDOS[fundo.k].nome+(projAtual==="3857"?"":" (não aparece nesta projeção)"),nm=byId("fundo-nome"),bv=byId("fundo-vis");
+      nm.textContent=txt;nm.title=txt;
+      row.classList.toggle("off",!fundo.visible);
+      bv.innerHTML='<svg><use href="#'+(fundo.visible?"i-olho":"i-olho-off")+'"/></svg>';
+      bv.title=fundo.visible?"Ocultar mapa de fundo":"Mostrar mapa de fundo";
+      bv.setAttribute("aria-label",(fundo.visible?"Ocultar":"Mostrar")+" mapa de fundo");
+    }
     atualizarBotoes();
   }
   function definirFundo(k){
@@ -6154,8 +6781,21 @@ const POINT_ANCHOR_TO_DIRECTION = {
     garantirMapa();aplicarFundo({k:k,visible:true});empilhar(false,true);
     aviso("Mapa de fundo: "+FUNDOS[k].nome+"."+(projAtual==="3857"?"":" Ele só aparece em Web Mercator: troque a projeção para vê-lo."),projAtual==="3857"?undefined:6000);
   }
+  // Seleção do fundo na lista de camadas (para o botão "Remover"): vale enquanto selIds for o mesmo conjunto em que o fundo foi marcado
+  var fundoSelRef=null;
+  function fundoSelecionado(){return !!fundo&&fundoSelRef===selIds}
+  (function(){
+    var row=byId("fundo-row");row.tabIndex=0;row.setAttribute("role","option");
+    function clicar(e){
+      if(!fundo||(e.target.closest&&e.target.closest("#fundo-vis")))return;
+      if(e.ctrlKey||e.metaKey)fundoSelRef=fundoSelRef===selIds?null:selIds;
+      else{selIds=new Set();fundoSelRef=selIds;ativaId=null;ancora=null}
+      renderCamadas();atualizarBotoes();
+    }
+    row.addEventListener("click",clicar);
+    row.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target===row){e.preventDefault();clicar(e)}});
+  })();
   byId("fundo-vis").addEventListener("click",function(){if(fundo){aplicarFundo({k:fundo.k,visible:!fundo.visible});empilhar(false,true)}});
-  byId("fundo-x").addEventListener("click",function(){aplicarFundo(null);empilhar(false,true);aviso("Mapa de fundo removido.")});
   function abrirAdicionar(){
     var ov=byId("dlg"),box=h("div","dlg-box"),ant=document.activeElement;
     box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
@@ -6183,9 +6823,12 @@ const POINT_ANCHOR_TO_DIRECTION = {
       });
       l2.hidden=sel.value!=="estados";
       var vr=OPCOES[sel.value].vars;lv.hidden=!vr;vs.innerHTML="";
-      (vr||[]).forEach(function(x){var op=h("option",null,FUNDOS[x].nome);op.value=x;vs.appendChild(op)});
+      (vr||[]).forEach(function(x){var atual=fundo&&fundo.k===x,op=h("option",null,FUNDOS[x].nome+(atual?" (atual)":""));op.value=x;vs.appendChild(op)});
+      if(fundo&&vr&&vr.indexOf(fundo.k)>=0)vs.value=fundo.k; // mostra a variação que está em uso no mapa
       ok.textContent=sel.value==="arquivo"?"Escolher arquivo…":(OPCOES[sel.value].fundo?"Usar mapa":"Adicionar");
     }
+    // abre já na categoria do mapa de fundo em uso (se houver)
+    if(fundo)Object.keys(OPCOES).forEach(function(k){var v=OPCOES[k].vars;if(v&&v.indexOf(fundo.k)>=0)sel.value=k});
     sel.addEventListener("change",sync);sync();
     function fechar(){
       ov.hidden=true;ov.innerHTML="";
@@ -6405,7 +7048,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
     var tem=camadas.length>0;
     byId("baixar").disabled=!tem;
     byId("b-regua").disabled=!tem;
-    byId("rem-cam").disabled=!selIds.size;
+    byId("rem-cam").disabled=!(selIds.size||fundoSelecionado());
+    byId("fundo-row").classList.toggle("sel",fundoSelecionado());
     byId("b-desfazer").disabled=hist.i<=0;
     byId("b-refazer").disabled=hist.i<0||hist.i>=hist.pilha.length;
     byId("vazio-mapa").hidden=tem||!!fundo;
@@ -6445,32 +7089,166 @@ const POINT_ANCHOR_TO_DIRECTION = {
     iniciarId();
   });
 
-  /* Régua: botão esquerdo marca pontos; clicar no último ponto (ou duplo clique / Enter) termina;
-     clicar no 1º ponto fecha o polígono e mostra perímetro e área. Esc cancela. */
-  var reguaGrupo=null;
+  /* Régua: dois modos (abas no painel de resultado).
+     • Traçar: botão esquerdo marca pontos; clicar no último ponto (ou duplo clique / Enter) termina;
+       clicar no 1º ponto fecha o polígono e mostra perímetro e área. Esc cancela.
+     • Feição: clique numa feição de qualquer camada visível e o painel mostra as medidas dela:
+       polígono (área, perímetro…), linha (comprimento…), ponto (coordenadas) e círculo (raio, diâmetro, circunferência, área).
+       Sobrepostas: clicar de novo no mesmo lugar passa para a feição seguinte. Esc desliga. */
+  var reguaGrupo=null,reguaModo="tracar";
+  /* A régua usa a cor --regua do tema atual (por padrão, o destaque do tema). Lida na hora de desenhar, e as camadas já desenhadas são repintadas quando o tema muda. */
+  function corRegua(){var v="";try{v=getComputedStyle(document.documentElement).getPropertyValue("--regua").trim()}catch(x){}return v||"#e6194b"}
+  function pintaRegua(l,c){
+    if(l.eachLayer){l.eachLayer(function(f){pintaRegua(f,c)});return}
+    if(typeof l.setStyle!=="function")return;
+    var o={color:c};
+    if(l.options&&l.options.fillColor&&l.options.fillColor!=="#fff")o.fillColor=c; // o miolo branco dos vértices continua branco
+    l.setStyle(o);
+  }
+  window.addEventListener("gisjr:tema",function(){if(reguaGrupo)pintaRegua(reguaGrupo,corRegua())});
   function limparRegua(){if(reguaGrupo){map.removeLayer(reguaGrupo);reguaGrupo=null}}
+  function fecharRegua(){pararRegua();limparRegua();byId("res-regua").classList.remove("show")}
+
+  /* --- formatação (pt-BR) e medidas geodésicas --- */
+  function fmtNum(v,d){return v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})}
+  function fmtDist(m){return m<1000?fmtNum(m,m<10?2:1)+" m":fmtNum(m/1000,3)+" km"}
+  function fmtAreaR(a){return a<1e4?fmtNum(a,1)+" m²":a<1e6?fmtNum(a/1e4,2)+" ha":fmtNum(a/1e6,3)+" km²"}
+  function fmtHa(a){return a<1e4?fmtNum(a/1e4,4)+" ha":fmtNum(a/1e4,2)+" ha"} // só usada quando fmtAreaR não está em ha
+  function fmtCoord(c){return fmtNum(c[1],5)+"°, "+fmtNum(c[0],5)+"°"} // c = [lng,lat] → "lat, lon"
+  function distM(a,b){return turf.distance(a,b,{units:"meters"})}
+  function distG(a,b){var g=geod();return g?g.Inverse(a[1],a[0],b[1],b[0]).s12:distM(a,b)} // [lng,lat] no elipsoide; distM (esfera) segue só no círculo
+  function compCadeia(r){if(geod())return geodLinha(r);var s=0,i;for(i=1;i<r.length;i++)s+=distM(r[i-1],r[i]);return s}
+
+  /* O círculo desenhado é guardado como polígono de 72 lados (turf.circle), então ele é reconhecido pela forma:
+     um anel só, com 24+ vértices, todos a quase a mesma distância do centro (variação ≤ 1 %). */
+  function detectaCirculo(g){
+    if(!g||g.type!=="Polygon"||g.coordinates.length!==1)return null;
+    var r=g.coordinates[0],n=r.length-1,cx=0,cy=0,i;
+    if(n<24)return null;
+    for(i=0;i<n;i++){cx+=r[i][0];cy+=r[i][1]}
+    var c=[cx/n,cy/n],soma=0,mn=Infinity,mx=0,d;
+    for(i=0;i<n;i++){d=distM(c,r[i]);soma+=d;if(d<mn)mn=d;if(d>mx)mx=d}
+    var raio=soma/n;
+    if(!(raio>0)||(mx-mn)/raio>0.01)return null;
+    return{centro:c,raio:raio,v0:r[0],lados:n};
+  }
+  function centroideArea(f,polys){
+    try{
+      var sx=0,sy=0,sa=0;
+      polys.forEach(function(p){var pf=turf.polygon(p),a=turf.area(pf),c=turf.centerOfMass(pf).geometry.coordinates;sx+=c[0]*a;sy+=c[1]*a;sa+=a});
+      if(sa>0)return[sx/sa,sy/sa];
+    }catch(e){}
+    try{return turf.centroid(f).geometry.coordinates}catch(e){return null}
+  }
+  /* Mede uma feição. Devolve {tipo, rows:[[rótulo,valor,secundária?]…], nota, circ} ou null se a geometria não for suportada. */
+  function medirFeicao(f){
+    var g=f&&f.geometry;if(!g)return null;
+    var t=g.type,rows=[],nota="",circ=detectaCirculo(g),i;
+    if(circ){
+      var r=circ.raio,A=Math.PI*r*r,perd=(1-Math.sin(2*Math.PI/circ.lados)/(2*Math.PI/circ.lados))*100;
+      rows.push(["Raio",fmtDist(r)],["Diâmetro",fmtDist(2*r)],["Circunferência",fmtDist(2*Math.PI*r)],["Área",fmtAreaR(A)]);
+      rows.push(["Centro",fmtCoord(circ.centro),true]);
+      nota="Valores do círculo ideal (π·r²). A feição guardada tem "+circ.lados+" lados, então a área calculada dela é ≈ "+fmtNum(perd,2)+" % menor.";
+      return{tipo:"Círculo",rows:rows,nota:nota,circ:circ};
+    }
+    if(t==="Polygon"||t==="MultiPolygon"){
+      var polys=t==="Polygon"?[g.coordinates]:g.coordinates,per=0,verts=0,furos=0;
+      polys.forEach(function(p){p.forEach(function(a,k){per+=compCadeia(a);verts+=Math.max(a.length-1,0);if(k)furos++})});
+      var area=geod()?geodPolis(g).a:turf.area(f),bb=turf.bbox(f),mid=(bb[1]+bb[3])/2;
+      var larg=distG([bb[0],mid],[bb[2],mid]),alt=distG([bb[0],bb[1]],[bb[0],bb[3]]);
+      rows.push(["Área",fmtAreaR(area)]);
+      rows.push(["Perímetro",fmtDist(per)]);
+      rows.push(["Extensão (L × A)",fmtDist(larg)+" × "+fmtDist(alt),true]);
+      rows.push(["Vértices",String(verts),true]);
+      var cen=centroideArea(f,polys);if(cen)rows.push(["Centroide",fmtCoord(cen),true]);
+      nota="Área e perímetro calculados no elipsoide WGS84 (geodésicos). Compacidade: 1 = círculo perfeito."+(furos?" O perímetro inclui os buracos.":"");
+      return{tipo:t==="Polygon"?"Polígono":"Multipolígono",rows:rows,nota:nota};
+    }
+    if(t==="LineString"||t==="MultiLineString"){
+      var lins=t==="LineString"?[g.coordinates]:g.coordinates,comp=0,vl=0;
+      lins.forEach(function(l){comp+=compCadeia(l);vl+=l.length});
+      rows.push(["Comprimento",fmtDist(comp)]);
+      rows.push(["Vértices",String(vl),true]);
+      if(lins.length===1){
+        var a=lins[0],reta=a.length>1?distG(a[0],a[a.length-1]):0;
+        if(reta>0){rows.push(["Distância reta (início–fim)",fmtDist(reta),true]);rows.push(["Sinuosidade",fmtNum(comp/reta,2),true]);}
+      }
+      nota="Comprimento geodésico. Sinuosidade: comprimento ÷ distância reta (1 = linha reta).";
+      return{tipo:t==="LineString"?"Linha":"Multilinha",rows:rows,nota:nota};
+    }
+    if(t==="Point"){
+      rows.push(["Latitude",fmtNum(g.coordinates[1],6)+"°"],["Longitude",fmtNum(g.coordinates[0],6)+"°"]);
+      return{tipo:"Ponto",rows:rows,nota:""};
+    }
+    if(t==="MultiPoint"){
+      rows.push(["Pontos",String(g.coordinates.length)]);
+      try{rows.push(["Centroide",fmtCoord(turf.centroid(f).geometry.coordinates),true])}catch(e){}
+      return{tipo:"Multiponto",rows:rows,nota:""};
+    }
+    return null;
+  }
+  // Feições (de camadas visíveis) sob o ponto clicado: pontos primeiro, depois linhas, depois polígonos; dentro de cada grupo, a camada de cima primeiro.
+  function feicoesNoPonto(ll){
+    var pt=turf.point([ll.lng,ll.lat]);
+    var tol=map.distance(ll,map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([10,0])));
+    var hits=[],seq=0,i;
+    for(i=camadas.length-1;i>=0;i--){
+      var c=camadas[i];if(!c.visible||c.isRaster)continue;
+      c.geojson.features.forEach(function(f,k){
+        if(!f.geometry)return;
+        var t=f.geometry.type,ok=false;
+        try{
+          if(t==="Polygon"||t==="MultiPolygon")ok=turf.booleanPointInPolygon(pt,f);
+          else turf.flatten(f).features.forEach(function(p){
+            if(p.geometry.type==="Point")ok=ok||turf.distance(pt,p,{units:"meters"})<=tol;
+            else ok=ok||turf.pointToLineDistance(pt,p,{units:"meters"})<=tol;
+          });
+        }catch(x){}
+        if(ok)hits.push({c:c,f:f,i:k,r:(t==="Point"||t==="MultiPoint")?0:(t==="LineString"||t==="MultiLineString")?1:2,n:seq++});
+      });
+    }
+    hits.sort(function(a,b){return a.r-b.r||a.n-b.n});
+    return hits;
+  }
+
+  /* --- painel de resultado: cabeçalho + abas ficam; só o corpo muda (assim as abas não "piscam" a cada movimento do mouse) --- */
+  function painelRegua(corpo){
+    var res=byId("res-regua");
+    if(!res.querySelector(".rr-corpo")){
+      res.innerHTML='<div class="rr-cab"><span>Régua</span><button type="button" class="rr-x" aria-label="Fechar a régua" title="Fechar a régua">✕</button></div>'+
+        '<div class="rr-modos" role="group" aria-label="O que medir">'+
+        '<button type="button" data-m="tracar" title="Marcar pontos no mapa e medir a distância, o perímetro e a área">Traçar</button>'+
+        '<button type="button" data-m="feicao" title="Clicar numa feição e ver área, perímetro, comprimento, raio e diâmetro">Feição</button></div>'+
+        '<div class="rr-corpo"></div>';
+      res.querySelector(".rr-x").onclick=fecharRegua;
+      Array.prototype.forEach.call(res.querySelectorAll(".rr-modos button"),function(b){b.onclick=function(){ativarRegua(b.getAttribute("data-m"))}});
+    }
+    Array.prototype.forEach.call(res.querySelectorAll(".rr-modos button"),function(b){
+      var on=b.getAttribute("data-m")===reguaModo;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");
+    });
+    res.querySelector(".rr-corpo").innerHTML=corpo;
+    res.classList.add("show");
+  }
+  function linhasRegua(rows){
+    return rows.map(function(r){return'<div class="rr-lin'+(r[2]?' sec':'')+'"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join("");
+  }
+
+  /* --- modo Traçar --- */
   function iniciarRegua(){
-    var OR="#e6194b";limparRegua();
+    limparRegua();
     var grp=reguaGrupo=L.layerGroup().addTo(map),pts=[],res=byId("res-regua"),fim=false;
     var halo=L.polyline([],{color:"#fff",weight:8,opacity:.85,interactive:false}).addTo(grp);
-    var linha=L.polyline([],{color:OR,weight:4,interactive:false}).addTo(grp);
-    var elastico=L.polyline([],{color:OR,weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
-    function fmtD(m){return m<1000?m.toFixed(1)+" m":(m/1000).toFixed(3)+" km"}
-    function fmtA(a){return a<1e4?a.toFixed(1)+" m²":a<1e6?(a/1e4).toFixed(2)+" ha":(a/1e6).toFixed(3)+" km²"}
-    function total(l){var s=0;for(var i=1;i<l.length;i++)s+=map.distance(l[i-1],l[i]);return s}
+    var linha=L.polyline([],{color:corRegua(),weight:4,interactive:false}).addTo(grp);
+    var elastico=L.polyline([],{color:corRegua(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
+    function total(l){var s=0;for(var i=1;i<l.length;i++)s+=geodDist(l[i-1],l[i]);return s}
     function px(a,b){return map.latLngToContainerPoint(a).distanceTo(map.latLngToContainerPoint(b))}
-    function painel(linhas){
-      res.innerHTML='<div class="rr-cab"><span>Régua</span><button type="button" class="rr-x" aria-label="Limpar a régua">✕</button></div>'+
-        linhas.map(function(r){return'<div class="rr-lin"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join("");
-      res.classList.add("show");
-      res.querySelector(".rr-x").onclick=function(){limparRegua();res.classList.remove("show")};
-    }
-    function rotulo(a,b){L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(L.latLngBounds(a,b).getCenter()).setContent(fmtD(map.distance(a,b))).addTo(grp)}
+    function painel(linhas){painelRegua(linhasRegua(linhas))}
+    function rotulo(a,b){L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(L.latLngBounds(a,b).getCenter()).setContent(fmtDist(geodDist(a,b))).addTo(grp)}
     function ponto(ll){
       if(pts.length)rotulo(pts[pts.length-1],ll);
       pts.push(ll);halo.setLatLngs(pts);linha.setLatLngs(pts);
-      L.circleMarker(ll,{radius:pts.length===1?8:6,color:OR,weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
-      painel([["Distância",fmtD(total(pts))]]);
+      L.circleMarker(ll,{radius:pts.length===1?8:6,color:corRegua(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
+      painel([["Distância",fmtDist(total(pts))]]);
     }
     function parar(){
       fim=true;map.off("click",aoClicar).off("mousemove",aoMover);document.removeEventListener("keydown",aoTecla,true);
@@ -6482,9 +7260,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
       if(fechar&&pts.length>=3){
         rotulo(pts[pts.length-1],pts[0]);
         var anel=pts.map(function(p){return[p.lng,p.lat]});anel.push(anel[0]);
-        L.polygon(pts,{color:OR,weight:4,fillColor:OR,fillOpacity:.18,interactive:false}).addTo(grp);
-        painel([["Perímetro",fmtD(total(pts)+map.distance(pts[pts.length-1],pts[0]))],["Área",fmtA(turf.area(turf.polygon([anel])))]]);
-      }else painel([["Distância total",fmtD(total(pts))]]);
+        L.polygon(pts,{color:corRegua(),weight:4,fillColor:corRegua(),fillOpacity:.18,interactive:false}).addTo(grp);
+        painel([["Perímetro",fmtDist(total(pts)+geodDist(pts[pts.length-1],pts[0]))],["Área",fmtAreaR(geodAnel(anel).a)]]);
+      }else painel([["Distância total",fmtDist(total(pts))]]);
       parar();
     }
     function cancelar(){limparRegua();res.classList.remove("show");parar()}
@@ -6498,7 +7276,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       if(!pts.length)return;
       var perto=pts.length>=3&&px(e.latlng,pts[0])<=16;
       elastico.setLatLngs([pts[pts.length-1],perto?pts[0]:e.latlng]);
-      painel([["Distância",fmtD(total(pts)+map.distance(pts[pts.length-1],e.latlng))]]);
+      painel([["Distância",fmtDist(total(pts)+geodDist(pts[pts.length-1],e.latlng))]]);
     }
     function aoTecla(e){
       if(e.key==="Escape"){e.stopPropagation();cancelar()}
@@ -6507,16 +7285,77 @@ const POINT_ANCHOR_TO_DIRECTION = {
     map.on("click",aoClicar).on("mousemove",aoMover);document.addEventListener("keydown",aoTecla,true);
     if(map.doubleClickZoom)map.doubleClickZoom.disable();
     map.getContainer().style.cursor="crosshair";
+    painelRegua('<div class="rr-dica">Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.</div>');
     return{disable:function(){if(!fim)cancelar()}};
+  }
+
+  /* --- modo Feição --- */
+  function iniciarReguaFeicao(){
+    limparRegua();
+    var grp=reguaGrupo=L.layerGroup().addTo(map),fim=false,ult=null;
+    var DICA='<div class="rr-dica">Clique numa feição de qualquer camada visível para medir. Funciona com polígonos, linhas, pontos e com círculos desenhados.</div>';
+    function destacar(f,m){
+      var rc=recorteAtual(),g=rc?recortaGeom(f.geometry,rc):f.geometry;
+      if(g){
+        var ft={type:"Feature",properties:{},geometry:g};
+        L.geoJSON(ft,{interactive:false,style:{color:"#fff",weight:8,opacity:.9,fill:false},
+          pointToLayer:function(_,ll){return L.circleMarker(ll,{radius:11,color:"#fff",weight:6,fill:false,interactive:false})}}).addTo(grp);
+        L.geoJSON(ft,{interactive:false,style:{color:corRegua(),weight:4,fillColor:corRegua(),fillOpacity:.15},
+          pointToLayer:function(_,ll){return L.circleMarker(ll,{radius:9,color:corRegua(),weight:4,fillColor:"#fff",fillOpacity:1,interactive:false})}}).addTo(grp);
+      }
+      if(m.circ){ // raio desenhado do centro até um vértice, com o valor
+        var cc=L.latLng(m.circ.centro[1],m.circ.centro[0]),v=L.latLng(m.circ.v0[1],m.circ.v0[0]);
+        L.polyline([cc,v],{color:corRegua(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
+        L.circleMarker(cc,{radius:4,color:corRegua(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
+        L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(L.latLngBounds(cc,v).getCenter()).setContent("r = "+fmtDist(m.circ.raio)).addTo(grp);
+      }
+    }
+    function aoClicar(e){
+      if(fim)return;
+      var hits=feicoesNoPonto(e.latlng),pp=map.latLngToContainerPoint(e.latlng),idx=0;
+      grp.clearLayers();
+      if(!hits.length){ult=null;painelRegua('<div class="rr-dica">Nenhuma feição neste ponto. Clique sobre uma feição de uma camada visível.</div>');return}
+      if(ult&&hits.length>1&&ult.n===hits.length&&ult.pt.distanceTo(pp)<=6)idx=(ult.i+1)%hits.length; // mesmo lugar: alterna entre as sobrepostas
+      ult={pt:pp,n:hits.length,i:idx};
+      var x=hits[idx],m=null;
+      try{m=medirFeicao(x.f)}catch(err){console.error(err)}
+      if(!m){painelRegua('<div class="rr-dica">Não consegui medir esta feição (tipo de geometria não suportado).</div>');return}
+      destacar(x.f,m);
+      painelRegua('<div class="rr-sub"><b>'+m.tipo+'</b> · feição nº '+(x.i+1)+' · '+esc(x.c.name)+'</div>'+
+        linhasRegua(m.rows));
+    }
+    function parar(){
+      fim=true;map.off("click",aoClicar);document.removeEventListener("keydown",aoTecla,true);
+      if(map.doubleClickZoom)map.doubleClickZoom.enable();
+      byId("b-regua").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
+    }
+    function desligar(){limparRegua();byId("res-regua").classList.remove("show");parar()}
+    function aoTecla(e){if(e.key==="Escape"){e.stopPropagation();desligar()}}
+    map.on("click",aoClicar);document.addEventListener("keydown",aoTecla,true);
+    if(map.doubleClickZoom)map.doubleClickZoom.disable(); // cliques repetidos no mesmo lugar alternam feições, não dão zoom
+    map.getContainer().style.cursor="crosshair";
+    painelRegua(DICA);
+    return{disable:function(){if(!fim)desligar()}};
+  }
+
+  function ativarRegua(modo){
+    pararRegua();pararZoom();pararSel();pararId();
+    if(!map||!window.L){aviso("O mapa não carregou — verifique sua conexão.");return}
+    reguaModo=modo==="feicao"?"feicao":"tracar";
+    byId("b-regua").classList.add("active");
+    if(reguaModo==="feicao"){
+      medindo=iniciarReguaFeicao();
+      aviso("Régua (feição): clique numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Esc desliga.",4200);
+    }else{
+      medindo=iniciarRegua();
+      aviso("Régua: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",4200);
+    }
   }
   byId("b-regua").addEventListener("click",function(){
     var era=this.classList.contains("active");
     pararRegua();pararZoom();pararSel();pararId();
     if(era){limparRegua();byId("res-regua").classList.remove("show");return}
-    if(!map||!window.L){aviso("O mapa não carregou — verifique sua conexão.");return}
-    this.classList.add("active");
-    medindo=iniciarRegua();
-    aviso("Régua: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",4200);
+    ativarRegua("tracar");
   });
 
   // Calcular (calculadora de campo): abre o diálogo para criar/atualizar um campo por expressão.
@@ -6859,9 +7698,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function geoNum(c,tipo){
     var f=c.f,g=f.geometry,t=g&&g.type;if(!g)return null;
     try{
-      if(tipo==="area")return /Polygon/.test(t)?turf.area(f):0;
-      if(tipo==="length")return /LineString/.test(t)?turf.length(f,{units:"meters"}):0;
-      if(tipo==="perimeter")return /Polygon/.test(t)?turf.length(turf.polygonToLine(f),{units:"meters"}):0;
+      if(tipo==="area")return /Polygon/.test(t)?geodPolis(g).a:0;
+      if(tipo==="length")return /LineString/.test(t)?geodLinhas(g):0;
+      if(tipo==="perimeter")return /Polygon/.test(t)?geodPolis(g).p:0;
       var cc=turf.centroid(f).geometry.coordinates;return tipo==="x"?cc[0]:cc[1];
     }catch(e){return null}
   }
@@ -6896,9 +7735,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
     to_real:{g:"Conversão",n:1,d:"Converte para número decimal",f:M(function(a){return a[0]})},
     "if":{g:"Condições",n:3,d:"Se (condição, valor se sim, valor se não)",f:function(a){return a[0]!=null&&verd(a[0])?a[1]:a[2]}},
     coalesce:{g:"Condições",n:1,d:"Primeiro valor que não está vazio",f:function(a){for(var i=0;i<a.length;i++)if(a[i]!=null)return a[i];return null}},
-    "$area":{g:"Geometria",n:0,d:"Área da feição em m² (÷ 1.000.000 = km²)",f:function(a,c){return geoNum(c,"area")}},
-    "$length":{g:"Geometria",n:0,d:"Comprimento da linha, em metros",f:function(a,c){return geoNum(c,"length")}},
-    "$perimeter":{g:"Geometria",n:0,d:"Perímetro do polígono, em metros",f:function(a,c){return geoNum(c,"perimeter")}},
+    "$area":{g:"Geometria",n:0,d:"Área da feição em m², no elipsoide WGS84 como o QGIS (÷ 1.000.000 = km²)",f:function(a,c){return geoNum(c,"area")}},
+    "$length":{g:"Geometria",n:0,d:"Comprimento da linha em metros, no elipsoide WGS84",f:function(a,c){return geoNum(c,"length")}},
+    "$perimeter":{g:"Geometria",n:0,d:"Perímetro do polígono em metros, no elipsoide WGS84",f:function(a,c){return geoNum(c,"perimeter")}},
     "$x":{g:"Geometria",n:0,d:"Longitude do centro da feição",f:function(a,c){return geoNum(c,"x")}},
     "$y":{g:"Geometria",n:0,d:"Latitude do centro da feição",f:function(a,c){return geoNum(c,"y")}},
     "$id":{g:"Geometria",n:0,d:"Número da feição (igual ao # da tabela)",f:function(a,c){return c.i+1}}
@@ -7173,7 +8012,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     garantirMapa();
     try{
       var buf=await f.arrayBuffer(),zip=await JSZip.loadAsync(buf),pj=achar(zip,"projeto.json"),lj=zip.file("layouts.json")||zip.file("layout.json");
-      if(pj)await importarProjeto(pj,zip);else if(lj)await importarLayoutZip(zip);else await importarShape(f,buf,zip);
+      if(pj)await importarProjeto(pj,zip);else if(lj)await importarLayoutZip(zip);else if(!achar(zip,".shp")&&achar(zip,".kml"))await abrirKml(f,zip);else await importarShape(f,buf,zip);
     }catch(err){console.error(err);aviso("Erro ao ler \""+f.name+"\": "+err.message)}
   }
   // Projeto exportado por "Exportar zip": acrescenta as camadas ao mapa atual.
@@ -7394,6 +8233,328 @@ const POINT_ANCHOR_TO_DIRECTION = {
       aviso("\""+f.name+"\" importado: "+novas.length+" camada(s), "+tot+" feições."+(r.estr.length?" Atenção: SRID "+r.estr.join(", ")+" não é WGS84 e pode ficar fora do lugar.":""));
     }catch(err){console.error(err);aviso("Erro ao ler \""+f.name+"\": "+err.message)}
   }
+  /* ---------- Abrir .kml / .kmz (Google Earth) ----------
+     Lê pontos, linhas, polígonos (com furos), MultiGeometry e gx:Track. Cada <Folder> com feições vira uma camada;
+     feições soltas (fora de pastas) vão para uma camada com o nome do arquivo. Nome, descrição e ExtendedData
+     viram atributos. Estilos, ícones, NetworkLink e GroundOverlay não são importados. */
+  function kmlFilhos(el,nome){
+    var o=[],n=el.firstChild;
+    while(n){if(n.nodeType===1&&n.localName===nome)o.push(n);n=n.nextSibling}
+    return o;
+  }
+  function kmlTexto(el){return el?(el.textContent||"").trim():""}
+  // "lon,lat[,alt] lon,lat[,alt] ..." -> [[lon,lat],...] (descarta a altitude e pares inválidos)
+  function kmlCoords(txt){
+    var out=[];
+    (txt||"").trim().split(/\s+/).forEach(function(t){
+      if(!t)return;
+      var p=t.split(","),x=parseFloat(p[0]),y=parseFloat(p[1]);
+      if(isFinite(x)&&isFinite(y))out.push([x,y]);
+    });
+    return out;
+  }
+  function kmlAnel(el){ // <outerBoundaryIs>/<innerBoundaryIs> -> anel fechado ou null
+    var lr=el&&kmlFilhos(el,"LinearRing")[0];if(!lr)return null;
+    var c=kmlCoords(kmlTexto(kmlFilhos(lr,"coordinates")[0]));
+    if(c.length<3)return null;
+    var a=c[0],b=c[c.length-1];
+    if(a[0]!==b[0]||a[1]!==b[1])c.push([a[0],a[1]]);
+    return c.length>=4?c:null;
+  }
+  // Coleta geometrias simples {tipo:"Point"|"LineString"|"Polygon", c:coordenadas} de um elemento de geometria.
+  function kmlGeoms(el,out){
+    var n=el.localName,i,k;
+    if(n==="Point"){
+      var p=kmlCoords(kmlTexto(kmlFilhos(el,"coordinates")[0]))[0];
+      if(p)out.push({t:"Point",c:p});
+    }else if(n==="LineString"||n==="LinearRing"){
+      var l=kmlCoords(kmlTexto(kmlFilhos(el,"coordinates")[0]));
+      if(l.length>=2)out.push({t:"LineString",c:l});
+    }else if(n==="Polygon"){
+      var ob=kmlFilhos(el,"outerBoundaryIs")[0],ext=kmlAnel(ob);
+      if(ext){
+        var an=[ext];
+        kmlFilhos(el,"innerBoundaryIs").forEach(function(ib){var r=kmlAnel(ib);if(r)an.push(r)});
+        out.push({t:"Polygon",c:an});
+      }
+    }else if(n==="Track"){ // gx:Track -> <gx:coord>lon lat alt</gx:coord>
+      var tr=[];
+      kmlFilhos(el,"coord").forEach(function(cd){
+        var p=kmlTexto(cd).split(/\s+/),x=parseFloat(p[0]),y=parseFloat(p[1]);
+        if(isFinite(x)&&isFinite(y))tr.push([x,y]);
+      });
+      if(tr.length>=2)out.push({t:"LineString",c:tr});
+    }else if(n==="MultiGeometry"||n==="MultiTrack"){
+      for(i=0,k=el.childNodes;i<k.length;i++)if(k[i].nodeType===1)kmlGeoms(k[i],out);
+    }
+  }
+  var KML_GEOM={Point:1,LineString:1,LinearRing:1,Polygon:1,MultiGeometry:1,Track:1,MultiTrack:1};
+  // Placemark -> lista de Features (uma por família de geometria, para não misturar tipos na mesma feição)
+  function kmlPlacemark(pm){
+    var props={},i,k,nm=kmlTexto(kmlFilhos(pm,"name")[0]);
+    if(nm)props.name=nm;
+    var ds=kmlTexto(kmlFilhos(pm,"description")[0]);
+    if(ds){
+      ds=ds.replace(/<br\s*\/?>/gi," ").replace(/<\/(p|div|tr|li|h\d)>/gi," ").replace(/<[^>]*>/g,"")
+        .replace(/&nbsp;/g," ").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,"&")
+        .replace(/\s+/g," ").trim();
+      if(ds)props.description=ds;
+    }
+    kmlFilhos(pm,"ExtendedData").forEach(function(ed){
+      kmlFilhos(ed,"Data").forEach(function(d){
+        var nome=d.getAttribute("name"),v=kmlTexto(kmlFilhos(d,"value")[0]);
+        if(nome)props[nome]=v;
+      });
+      kmlFilhos(ed,"SchemaData").forEach(function(sd){
+        kmlFilhos(sd,"SimpleData").forEach(function(d){var nome=d.getAttribute("name");if(nome)props[nome]=kmlTexto(d)});
+      });
+    });
+    var g=[];
+    for(i=0,k=pm.childNodes;i<k.length;i++){
+      var e=k[i];
+      if(e.nodeType===1&&KML_GEOM[e.localName])kmlGeoms(e,g);
+    }
+    var fam={Point:[],LineString:[],Polygon:[]};
+    g.forEach(function(x){fam[x.t].push(x.c)});
+    var fe=[];
+    function add(tipo,multi,arr){
+      if(!arr.length)return;
+      fe.push({type:"Feature",properties:Object.assign({},props),geometry:arr.length===1?{type:tipo,coordinates:arr[0]}:{type:multi,coordinates:arr}});
+    }
+    add("Point","MultiPoint",fam.Point);
+    add("LineString","MultiLineString",fam.LineString);
+    add("Polygon","MultiPolygon",fam.Polygon);
+    return fe;
+  }
+  // Texto KML -> {grupos:[{nome,feats}], semGeom, foraDoGlobo}
+  function kmlLer(texto){
+    var doc=new DOMParser().parseFromString(texto.replace(/^\uFEFF/,""),"application/xml");
+    if(doc.getElementsByTagName("parsererror").length||!doc.documentElement)throw new Error("o arquivo não é um KML válido (XML mal formado)");
+    var pms=doc.getElementsByTagNameNS("*","Placemark"),mapa=new Map(),ordem=[],semGeom=0,fora=0,i;
+    for(i=0;i<pms.length;i++){
+      var pm=pms[i],fe=kmlPlacemark(pm);
+      if(!fe.length){semGeom++;continue}
+      var pasta=null,p=pm.parentNode;
+      while(p&&p.nodeType===1){if(p.localName==="Folder"){pasta=p;break}p=p.parentNode}
+      if(!mapa.has(pasta)){mapa.set(pasta,{nome:pasta?(kmlTexto(kmlFilhos(pasta,"name")[0])||"Pasta"):null,feats:[]});ordem.push(pasta)}
+      fe.forEach(function(f){mapa.get(pasta).feats.push(f)});
+    }
+    var grupos=ordem.map(function(k){return mapa.get(k)});
+    grupos.forEach(function(g){g.feats.forEach(function(f){
+      var bad=false;
+      (function v(c){if(typeof c[0]==="number"){if(Math.abs(c[0])>180||Math.abs(c[1])>90)bad=true}else c.forEach(v)})(f.geometry.coordinates);
+      if(bad)fora++;
+    })});
+    return{grupos:grupos,semGeom:semGeom,fora:fora};
+  }
+  // f = .kml, .kmz, ou .zip contendo um .kml (então zip já vem carregado em 'zip')
+  async function abrirKml(f,zip){
+    if(!window.L){aviso("As bibliotecas do mapa não carregaram — verifique sua conexão.");return}
+    garantirMapa();
+    try{
+      var texto,base=f.name.replace(/\.(kml|kmz|zip)$/i,"");
+      if(/\.(kmz|zip)$/i.test(f.name)||zip){
+        if(!zip){
+          if(!window.JSZip){aviso("A biblioteca de .zip não carregou — verifique sua conexão.");return}
+          zip=await JSZip.loadAsync(await f.arrayBuffer());
+        }
+        var ent=zip.file("doc.kml")||achar(zip,".kml");
+        if(!ent){aviso("Nenhum arquivo .kml dentro de \""+f.name+"\".");return}
+        texto=await ent.async("string");
+      }else texto=await f.text();
+      var r=kmlLer(texto),novas=[],tot=0,usados={},i;
+      if(!r.grupos.length){aviso("Nenhuma feição com geometria (ponto, linha ou polígono) em \""+f.name+"\"."+(r.semGeom?" "+r.semGeom+" marcador(es) sem geometria foi(ram) ignorado(s).":""),7000);return}
+      for(i=0;i<r.grupos.length;i++){
+        var g=r.grupos[i],bruto=r.grupos.length>1&&g.nome?base+" — "+g.nome:base,nm=bruto,n=2;
+        while(usados[nm])nm=bruto+" ("+(n++)+")";
+        usados[nm]=1;
+        var nome=await nomeParaImportar(nm);
+        if(nome===null)continue;
+        novas.push(addCamada(nome,{type:"FeatureCollection",features:g.feats},{semAjuste:true,semHist:true}));tot+=g.feats.length;
+      }
+      if(!novas.length){aviso("Nada importado de \""+f.name+"\".");return}
+      ajustar(novas);aposMudar(false,true);
+      aviso("\""+f.name+"\" importado: "+novas.length+" camada(s), "+tot+" feição(ões)."+(r.semGeom?" "+r.semGeom+" marcador(es) sem geometria ignorado(s).":"")+(r.fora?" Atenção: "+r.fora+" feição(ões) com coordenadas fora do intervalo lat/lon.":""),r.semGeom||r.fora?8000:undefined);
+    }catch(err){console.error(err);aviso("Erro ao ler \""+f.name+"\": "+err.message)}
+  }
+  /* ---------- Abrir planilhas: .csv/.tsv/.txt, Excel (.xlsx/.xls) e LibreOffice (.ods) ----------
+     Cada linha com latitude e longitude (graus decimais, WGS84) vira um ponto; todas as colunas viram atributos.
+     As colunas de coordenadas são achadas pelo nome (lat/latitude/y, lon/lng/longitude/x); se não der, o app pergunta.
+     Em Excel com várias abas, cada aba vira uma camada. */
+  function tabNorm(s){return String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+  function tabNum(v){
+    if(typeof v==="number")return isFinite(v)?v:NaN;
+    if(v==null)return NaN;
+    var s=String(v).trim().replace(/[\s°º]/g,"");
+    if(!s)return NaN;
+    if(/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s))s=s.replace(/\./g,"").replace(",","."); // 1.234,56
+    else if(s.indexOf(",")>-1&&s.indexOf(".")<0)s=s.replace(",",".");                 // -9,66
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)?parseFloat(s):NaN;
+  }
+  // texto do CSV: UTF-8; se tiver bytes inválidos, lê como Windows-1252 (Excel brasileiro)
+  function tabDecodificar(buf){
+    try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}
+    catch(e){return new TextDecoder("windows-1252").decode(buf)}
+  }
+  // CSV -> matriz de linhas. Detecta o separador (, ; tab |) e aceita campos entre aspas.
+  function csvLer(t){
+    t=t.replace(/^\uFEFF/,"");
+    var fim=t.search(/\r?\n/),l1=fim<0?t:t.slice(0,fim),sep=",",bn=-1;
+    [",",";","\t","|"].forEach(function(d){
+      var n=0,q=false,i;
+      for(i=0;i<l1.length;i++){var c=l1.charAt(i);if(c==='"')q=!q;else if(!q&&c===d)n++}
+      if(n>bn){bn=n;sep=d}
+    });
+    var rows=[],row=[],f="",q=false,i,n=t.length;
+    for(i=0;i<n;i++){
+      var c=t.charAt(i);
+      if(q){
+        if(c==='"'){if(t.charAt(i+1)==='"'){f+='"';i++}else q=false}
+        else f+=c;
+      }else if(c==='"'&&f==="")q=true;
+      else if(c===sep){row.push(f);f=""}
+      else if(c==="\n"||c==="\r"){if(c==="\r"&&t.charAt(i+1)==="\n")i++;row.push(f);f="";rows.push(row);row=[]}
+      else f+=c;
+    }
+    if(f!==""||row.length){row.push(f);rows.push(row)}
+    return rows;
+  }
+  function tabCelula(v){
+    if(v instanceof Date){
+      if(isNaN(v.getTime()))return null;
+      var s=v.toISOString();
+      return /T00:00:00/.test(s)?s.slice(0,10):s.slice(0,19).replace("T"," ");
+    }
+    return v===undefined?null:v;
+  }
+  var TAB_COD=/(^|[^a-z])(cod|codigo|cd|id|cep|cpf|cnpj|ibge|geocod|fone|tel)([^a-z]|$)/i;
+  // matriz -> {cabs:[nomes únicos], regs:[[valores]]}; a 1ª linha não vazia é o cabeçalho
+  function tabMontar(linhas){
+    var vazia=function(v){return v==null||String(v).trim()===""};
+    var k=0;
+    while(k<linhas.length&&linhas[k].every(vazia))k++;
+    if(k>=linhas.length)return null;
+    var hd=linhas[k],dados=linhas.slice(k+1).filter(function(r){return !r.every(vazia)});
+    var idx=[],cabs=[],usados={},j;
+    for(j=0;j<hd.length;j++){
+      var nome=vazia(hd[j])?"":String(hd[j]).trim();
+      if(!nome&&dados.every(function(r){return vazia(r[j])}))continue; // coluna sem título e sem dados (separador sobrando)
+      if(!nome)nome="coluna_"+(j+1);
+      var nm=nome,n=2;
+      while(usados[nm])nm=nome+"_"+(n++);
+      usados[nm]=1;idx.push(j);cabs.push(nm);
+    }
+    var regs=dados.map(function(r){return idx.map(function(j){return r[j]===undefined||r[j]===""?null:r[j]})});
+    // texto numérico vira número (exceto códigos/ids e valores com zero à esquerda, como CEP)
+    cabs.forEach(function(c,col){
+      if(TAB_COD.test(c.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()))return;
+      var vals=regs.map(function(r){return r[col]}).filter(function(v){return v!=null&&typeof v==="string"});
+      if(!vals.length)return;
+      if(!regs.every(function(r){var v=r[col];return v==null||typeof v==="number"||/^-?(0|[1-9]\d*)([.,]\d+)?$/.test(v.trim())}))return;
+      regs.forEach(function(r){if(typeof r[col]==="string")r[col]=parseFloat(r[col].trim().replace(",","."))});
+    });
+    return{cabs:cabs,regs:regs};
+  }
+  function tabAcharCoord(cabs){
+    var nn=cabs.map(tabNorm);
+    function ach(exatos,inicio,contem,excl){
+      var i,j;
+      for(j=0;j<exatos.length;j++){i=nn.indexOf(exatos[j]);if(i>-1&&i!==excl)return i}
+      for(i=0;i<nn.length;i++)if(i!==excl&&(nn[i].indexOf(contem)>-1||inicio.some(function(s){return nn[i].indexOf(s)===0})))return i;
+      return -1;
+    }
+    var la=ach(["latitude","lat","latitud","lati","y","ycoord","coordy","coordenaday","latdec","latitudedecimal"],["lat"],"latitude",-1);
+    var lo=ach(["longitude","lon","lng","long","longi","x","xcoord","coordx","coordenadax","londec","longitudedecimal"],["lon","lng"],"longitude",la);
+    return{lat:la,lon:lo};
+  }
+  function tabFeicoes(cabs,regs,iLat,iLon){
+    var fe=[],sem=0,fora=0;
+    regs.forEach(function(r){
+      var la=tabNum(r[iLat]),lo=tabNum(r[iLon]);
+      if(isNaN(la)||isNaN(lo)){sem++;return}
+      if(Math.abs(la)>90||Math.abs(lo)>180){fora++;return}
+      var p={};
+      cabs.forEach(function(c,j){p[c]=r[j]===undefined?null:r[j]});
+      fe.push({type:"Feature",properties:p,geometry:{type:"Point",coordinates:[lo,la]}});
+    });
+    return{fe:fe,sem:sem,fora:fora};
+  }
+  // Pergunta quais colunas são latitude e longitude. Devolve {lat,lon} (índices) ou null se cancelar.
+  function dlgColunas(rotulo,cabs,sLat,sLon){
+    return new Promise(function(res){
+      var ov=byId("dlg"),box=h("div","dlg-box"),ant=document.activeElement;
+      box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+      box.appendChild(h("h2",null,"Colunas de coordenadas"));
+      box.appendChild(h("p",null,"Quais colunas de \""+rotulo+"\" têm a latitude e a longitude? Os valores devem estar em graus decimais (WGS84)."));
+      function sel(rot,sug){
+        var l=h("label",null,rot),s=h("select"),o0=h("option",null,"— escolha —");
+        o0.value="";s.appendChild(o0);
+        cabs.forEach(function(c,j){var o=h("option",null,c);o.value=String(j);s.appendChild(o)});
+        s.value=sug>-1?String(sug):"";
+        box.appendChild(l);box.appendChild(s);return s;
+      }
+      var sa=sel("Latitude (Y)",sLat),so=sel("Longitude (X)",sLon);
+      var erro=h("p","dlg-erro");erro.hidden=true;erro.setAttribute("role","alert");box.appendChild(erro);
+      var bt=h("div","dlg-bts"),cancel=h("button","mini","Cancelar"),ok=h("button","mini ok","Importar");
+      bt.appendChild(cancel);bt.appendChild(ok);box.appendChild(bt);
+      ov.innerHTML="";ov.appendChild(box);ov.hidden=false;
+      function fechar(v){
+        ov.hidden=true;ov.innerHTML="";
+        document.removeEventListener("keydown",tecla,true);
+        if(ant&&ant.focus){try{ant.focus()}catch(x){}}
+        res(v);
+      }
+      function tecla(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fechar(null)}}
+      cancel.addEventListener("click",function(){fechar(null)});
+      ok.addEventListener("click",function(){
+        if(sa.value===""||so.value===""){erro.textContent="Escolha as duas colunas.";erro.hidden=false;return}
+        if(sa.value===so.value){erro.textContent="Latitude e longitude precisam ser colunas diferentes.";erro.hidden=false;return}
+        fechar({lat:+sa.value,lon:+so.value});
+      });
+      ov.onclick=function(e){if(e.target===ov)fechar(null)};
+      document.addEventListener("keydown",tecla,true);
+      sa.focus();
+    });
+  }
+  async function abrirTabela(f){
+    garantirMapa();
+    try{
+      var ehX=/\.(xlsx|xls|xlsm|ods)$/i.test(f.name),base=f.name.replace(/\.[^.]+$/,""),folhas=[],buf=await f.arrayBuffer();
+      if(ehX){
+        if(typeof XLSX==="undefined"){aviso("A biblioteca de Excel não carregou — verifique sua conexão. (Arquivos .csv e .txt funcionam sem ela.)",6000);return}
+        var wb=XLSX.read(buf,{type:"array",cellDates:true});
+        wb.SheetNames.forEach(function(nm){
+          var ls=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:null,blankrows:false});
+          folhas.push({nome:nm,linhas:ls.map(function(r){return r.map(tabCelula)})});
+        });
+      }else folhas.push({nome:null,linhas:csvLer(tabDecodificar(buf))});
+      var novas=[],tot=0,sem=0,fora=0,puladas=[],usados={},i;
+      for(i=0;i<folhas.length;i++){
+        var fl=folhas[i],rot=fl.nome&&folhas.length>1?f.name+" — aba "+fl.nome:f.name,tb=tabMontar(fl.linhas);
+        if(!tb||!tb.regs.length){if(folhas.length>1)puladas.push(fl.nome);continue}
+        var c=tabAcharCoord(tb.cabs),r=c.lat>-1&&c.lon>-1?tabFeicoes(tb.cabs,tb.regs,c.lat,c.lon):null;
+        if(!r||!r.fe.length){
+          var esc=await dlgColunas(rot,tb.cabs,c.lat,c.lon);
+          if(!esc){puladas.push(fl.nome||f.name);continue}
+          r=tabFeicoes(tb.cabs,tb.regs,esc.lat,esc.lon);
+          if(!r.fe.length){aviso("Nenhuma linha de \""+rot+"\" tem coordenadas válidas nas colunas \""+tb.cabs[esc.lat]+"\" e \""+tb.cabs[esc.lon]+"\" (latitude entre -90 e 90, longitude entre -180 e 180).",8000);continue}
+        }
+        var bruto=folhas.length>1&&fl.nome?base+" — "+fl.nome:base,nm=bruto,n=2;
+        while(usados[nm])nm=bruto+" ("+(n++)+")";
+        usados[nm]=1;
+        var nome=await nomeParaImportar(nm);
+        if(nome===null)continue;
+        novas.push(addCamada(nome,{type:"FeatureCollection",features:r.fe},{semAjuste:true,semHist:true}));
+        tot+=r.fe.length;sem+=r.sem;fora+=r.fora;
+      }
+      if(!novas.length){if(!puladas.length)aviso("Nada importado de \""+f.name+"\" (sem linhas com latitude e longitude).",6000);return}
+      ajustar(novas);aposMudar(false,true);
+      var ign=[];
+      if(sem)ign.push(sem+" linha(s) sem coordenada numérica");
+      if(fora)ign.push(fora+" fora do intervalo lat/lon (coordenadas projetadas, como UTM, não são aceitas)");
+      aviso("\""+f.name+"\" importado: "+novas.length+" camada(s), "+tot+" ponto(s)."+(ign.length?" Ignorado(s): "+ign.join("; ")+".":""),ign.length?9000:undefined);
+    }catch(err){console.error(err);aviso("Erro ao ler \""+f.name+"\": "+err.message)}
+  }
   async function abrirTif(f){
     if(typeof parseGeoraster!=="function"||typeof GeoRasterLayer==="undefined"){aviso("A biblioteca de GeoTIFF não carregou — verifique sua conexão.");return}
     garantirMapa();
@@ -7409,8 +8570,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
   var desenho=null; // {tipo, h: handler do Leaflet.Draw, limpa: função de limpeza}
   var NOME_FORMA={ponto:"o ponto",linha:"a linha",poligono:"o polígono",circulo:"o círculo",retangulo:"o retângulo",elipse:"a elipse"};
   var NOVA_CAMADA={ponto:"Pontos",linha:"Linhas",poligono:"Polígonos"};
-  var DICA_DESENHO={ponto:"Clique no mapa para colocar o ponto.",linha:"Clique para marcar os vértices; clique no último de novo para terminar.",
-    poligono:"Clique para marcar os vértices; clique no primeiro para fechar.",circulo:"Clique no centro e arraste até o tamanho desejado.",
+  var DICA_DESENHO={ponto:"Clique no mapa para colocar o ponto.",linha:"Clique para marcar os vértices; clique no último de novo para terminar. Ctrl+Z volta o último ponto.",
+    poligono:"Clique para marcar os vértices; clique no primeiro para fechar. Ctrl+Z volta o último ponto.",circulo:"Clique no centro do círculo.",
     retangulo:"Clique e arraste para desenhar o retângulo.",elipse:"Clique no centro da elipse."};
   function pararDesenho(){
     var d=desenho;if(!d)return;desenho=null;
@@ -7433,8 +8594,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
     pararRegua();pararZoom();pararSel();pararId();pararDesenho();
     var d={tipo:tipo};
     if(tipo==="elipse")desenharElipse(d);
+    else if(tipo==="circulo")desenharCirculo(d);
     else{
-      var H={ponto:L.Draw.Marker,linha:L.Draw.Polyline,poligono:L.Draw.Polygon,circulo:L.Draw.Circle,retangulo:L.Draw.Rectangle}[tipo];
+      var H={ponto:L.Draw.Marker,linha:L.Draw.Polyline,poligono:L.Draw.Polygon,retangulo:L.Draw.Rectangle}[tipo];
       d.h=new H(map,tipo==="ponto"?{}:{shapeOptions:{color:"#e6194b"},showArea:false});
       desenho=d;d.h.enable();
     }
@@ -7462,6 +8624,48 @@ const POINT_ANCHOR_TO_DIRECTION = {
     }
     d.limpa=function(){map.off("click",clique);map.off("mousemove",mover);tira();map.getContainer().style.cursor=""};
     map.on("click",clique);map.on("mousemove",mover);map.getContainer().style.cursor="crosshair";
+    desenho=d;
+  }
+  // Círculo (o do Leaflet.Draw pede para arrastar): 1º clique = centro, 2º clique = ponto da borda (a distância até o centro é o raio).
+  // Entre os dois cliques, o mapa mostra um preview translúcido do círculo, a linha do raio e o valor do raio.
+  function desenharCirculo(d){
+    var centro=null,cor="#e6194b",grupo=L.layerGroup().addTo(map),prev=null,linha=null,rot=null,
+        dcz=!!(map.doubleClickZoom&&map.doubleClickZoom.enabled());
+    function raioKm(c,q){return turf.distance(c,q,{units:"kilometers"})}
+    function circ(c,km){return turf.circle(c,Math.max(km,1e-6),{steps:72,units:"kilometers"}).geometry} // 72 lados, como o círculo sempre foi guardado
+    function mover(e){
+      if(!centro)return;
+      var q=[e.latlng.lng,e.latlng.lat],km=raioKm(centro,q);
+      if(!(km>0))return;
+      var anel=circ(centro,km).coordinates[0].map(function(c){return[c[1],c[0]]}),
+          a=L.latLng(centro[1],centro[0]),meio=L.latLngBounds(a,e.latlng).getCenter();
+      if(!prev){
+        prev=L.polygon(anel,{color:cor,weight:2,fillColor:cor,fillOpacity:.22,interactive:false}).addTo(grupo);
+        linha=L.polyline([a,e.latlng],{color:cor,weight:2,dashArray:"6,4",interactive:false}).addTo(grupo);
+        rot=L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(meio).setContent(fmtDist(km*1000)).addTo(grupo);
+      }else{
+        prev.setLatLngs(anel);linha.setLatLngs([a,e.latlng]);rot.setLatLng(meio).setContent(fmtDist(km*1000));
+      }
+    }
+    function clique(e){
+      var q=[e.latlng.lng,e.latlng.lat];
+      if(!centro){
+        centro=q;
+        L.circleMarker(e.latlng,{radius:4,color:cor,weight:2,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grupo);
+        aviso("Clique na borda do círculo: a distância até o centro é o raio. Esc cancela.");
+        return;
+      }
+      var km=raioKm(centro,q);
+      if(!(km>1e-6)){aviso("Clique em outro ponto para definir o raio.");return}
+      var g=circ(centro,km);
+      pararDesenho();colocarFeicao("circulo",g);
+    }
+    d.limpa=function(){
+      map.off("click",clique);map.off("mousemove",mover);map.removeLayer(grupo);map.getContainer().style.cursor="";
+      if(dcz)setTimeout(function(){map.doubleClickZoom.enable()},350); // evita que o 2º clique rápido vire zoom
+    };
+    map.on("click",clique);map.on("mousemove",mover);map.getContainer().style.cursor="crosshair";
+    if(dcz)map.doubleClickZoom.disable();
     desenho=d;
   }
   function concluirDesenho(e){
@@ -7531,6 +8735,19 @@ const POINT_ANCHOR_TO_DIRECTION = {
     });
   }
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&desenho){pararDesenho();aviso("Desenho cancelado.")}});
+  // Ctrl+Z durante o desenho de linha ou polígono volta o último vértice clicado. Roda na captura para ficar na frente do
+  // Ctrl+Z global (desfazer do mapa), que não deve agir enquanto a pessoa está no meio de um desenho.
+  document.addEventListener("keydown",function(e){
+    var d=desenho;
+    if(!d||!d.h||(d.tipo!=="poligono"&&d.tipo!=="linha"))return;
+    if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||String(e.key).toLowerCase()!=="z")return;
+    var t=(e.target.tagName||"").toLowerCase();
+    if(t==="input"||t==="textarea"||e.target.isContentEditable)return;
+    e.preventDefault();e.stopPropagation();
+    var n=d.h._markers?d.h._markers.length:0;
+    if(n>1)d.h.deleteLastVertex();
+    else if(n===1){d.h.disable();d.h.enable()} // só o 1º ponto: o Leaflet.draw não o remove, então recomeça o desenho
+  },true);
 
   (function(){
     var br=document.querySelector(".barra");
@@ -7680,7 +8897,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     var tg=tipoGeomCamada(camadaPorId(propId));
     p.innerHTML=svgPrevia(d.cor,d.opac,d.corc,d.esp,d.fillStyle,d.strokeStyle,d.joinStyle,d.fillImage,tg==="ponto"||tg==="linha"?tg:"",d.diam);
   }
-  // Mostra no mapa, sem gravar na camada, o que está na janela (símbolo simples). Só vale de verdade ao Aplicar/OK.
+  // Mostra no mapa, sem gravar na camada, o que está na janela (símbolo simples). Só vale de verdade ao Aplicar; Cancelar (ou fechar) desfaz.
   function previaMapaProp(){
     var c=camadaPorId(propId),d=propDraft;
     if(!c||c.isRaster||!c.leaf||d.renderer!=="single")return;
@@ -7818,7 +9035,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
     byId("lp-x").addEventListener("click",fecharPropriedades);
     byId("lp-cancelar").addEventListener("click",fecharPropriedades);
     byId("lp-aplicar").addEventListener("click",aplicarProp);
-    byId("lp-ok").addEventListener("click",function(){if(aplicarProp())fecharPropriedades()});
     byId("aba-info").addEventListener("click",function(){selecionarAba("info")});
     byId("aba-simb").addEventListener("click",function(){selecionarAba("simb")});
     byId("aba-rot").addEventListener("click",function(){selecionarAba("rot")});
@@ -7846,14 +9062,14 @@ const POINT_ANCHOR_TO_DIRECTION = {
       var v=parseFloat(String(this.value).replace(",","."));
       propTocado.diam=true;if(isFinite(v)&&v>0){propDraft.diam=Math.min(v,50);previaProp();previaMapaProp()}
     });
-    byId("lp-diam").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();byId("lp-ok").click()}});
+    byId("lp-diam").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();byId("lp-aplicar").click()}});
     ["fill","stroke","join"].forEach(function(k){
       var dd=byId("lp-"+k+"-dd");
-      var abre=function(e){e.stopPropagation();abrirDD("lp-",k,function(){return propDraft},function(key){propTocado[key]=true;sincEspessura("lp-",propDraft);previaProp();if(key==="fillStyle")aoTrocarPreench()})};
+      var abre=function(e){e.stopPropagation();abrirDD("lp-",k,function(){return propDraft},function(key){propTocado[key]=true;sincEspessura("lp-",propDraft);previaProp();if(key==="fillStyle")aoTrocarPreench();else previaMapaProp()})};
       dd.addEventListener("click",abre);
       dd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "||e.key==="ArrowDown"){e.preventDefault();abre(e)}else if(e.key==="Escape")fecharDDs()});
     });
-    byId("lp-esp").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();byId("lp-ok").click()}});
+    byId("lp-esp").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();byId("lp-aplicar").click()}});
     // Arrastar pela barra de título (mouse, caneta ou dedo).
     var arr=null;
     barra.addEventListener("pointerdown",function(e){
@@ -7941,7 +9157,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       mode:"fit",base:"cover",zx:1,zy:1,ox:0,oy:0,rot:0,fx:false,fy:false,lock:true,bgOn:true,bg:bg||"#ffffff",opac:100,tile:64,blend:"normal"};
   }
   function imgPreset(cfg,b){cfg.base=b;cfg.zx=1;cfg.zy=1;cfg.ox=0;cfg.oy=0;cfg.rot=0}
-  // Algo mudou na imagem: atualiza as prévias (janela e mapa). Só vale de verdade ao Aplicar/OK.
+  // Algo mudou na imagem: atualiza as prévias (janela e mapa). Só vale de verdade ao Aplicar; Cancelar (ou fechar) desfaz.
   function imgMudou(){propTocado.fillImage=true;previaProp();previaMapaProp();syncImg()}
   function aoTrocarPreench(){
     syncImg();previaMapaProp();
@@ -8982,14 +10198,18 @@ function propLayer(){return camadaPorId(propId)}
 function ativo(){return propDraft.renderer==="graduated"?vg:vc}
 // Mostra no mapa o que está na janela; se o tipo não é categorizado/graduado, volta ao último valor aplicado.
 function live(){
-  var c=propLayer();if(!c)return;
+  var c=propLayer();if(!c||!c.leaf)return;
   var r=propDraft.renderer;
   if(r==="categorized"||r==="graduated"){
     var y=Object.assign({},c.symbology||{});y.renderer=r;
     if(r==="categorized")y.categorized=JSON.parse(JSON.stringify(vc));else y.graduated=JSON.parse(JSON.stringify(vg));
     c.symbology=y;
+  }else if(r==="none"){ // "Sem símbolos": some do mapa na hora (prévia); Cancelar devolve o original (propBk)
+    var y0=Object.assign({},propBk?JSON.parse(propBk):{});y0.renderer="none";
+    c.symbology=y0;
   }else c.symbology=propBk?JSON.parse(propBk):null;
   restilizar(c);
+  if(r==="single")previaMapaProp(); // reaplica por cima o que já foi mexido no símbolo simples
 }
 function refreshBase(){var y=ativo().symbol;pintarTodosDD("lp-b-",y);byId("lp-bcorc").value=hex6(y.strokeColor);byId("lp-besp").value=y.strokeWidth;byId("lp-bdiam").value=y.pointSize==null?2.6:y.pointSize;byId("lp-bopac").value=y.opacity;byId("lp-bopac-v").textContent=Math.round(y.opacity)+" %"}
 function modoVis(){var f=vg.classifyMode==="fixedInterval";byId("vg-n-w").hidden=f;byId("vg-int-w").hidden=!f}
@@ -9073,7 +10293,7 @@ function initCG(c){
   byId("vg-limpar").onclick=function(){vg.breaks=[];rowsVg();live()};
 })();
 
-  /* ---------- Arrastar e soltar .zip, .gpkg ou .tif/.tiff ---------- */
+  /* ---------- Arrastar e soltar .zip, .kml/.kmz, .csv/.txt/.xlsx/.ods, .gpkg ou .tif/.tiff ---------- */
   async function importarArquivos(lista){
     var fs=Array.from(lista||[]),i;
     if(!fs.length)return;
@@ -9086,9 +10306,11 @@ function initCG(c){
       for(i=0;i<fs.length;i++){ // um de cada vez, para não travar
         var nm=fs[i].name;
         if(/\.zip$/i.test(nm))await abrirZip(fs[i]);
+        else if(/\.km[lz]$/i.test(nm))await abrirKml(fs[i]);
+        else if(/\.(csv|tsv|txt|xlsx|xls|xlsm|ods)$/i.test(nm))await abrirTabela(fs[i]);
         else if(/\.gpkg$/i.test(nm))await abrirGpkg(fs[i]);
         else if(/\.tiff?$/i.test(nm))await abrirTif(fs[i]);
-        else aviso("\""+nm+"\" ignorado: formatos aceitos são .zip (shapefile, projeto ou layout), .gpkg e .tif/.tiff.");
+        else aviso("\""+nm+"\" ignorado: formatos aceitos são .zip (shapefile, projeto ou layout), .kml/.kmz, .csv/.txt/.xlsx/.xls/.ods, .gpkg e .tif/.tiff.");
       }
     }finally{importando=false}
   }
@@ -9590,7 +10812,15 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color],input
 #tur-bal .tur-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 6px}
 #tur-bal .tur-tit{font-size:18px;font-weight:700;margin:0;color:var(--agua,#1b6ca8)}
 #tur-bal .tur-n{flex:none;font-size:13px;color:var(--tinta-2,#555)}
-#tur-bal .tur-txt{margin:0 0 12px;color:var(--tinta,#222);max-height:calc(100vh - 200px);overflow:auto}
+#tur-bal .tur-txt{margin:0 0 12px;color:var(--tinta,#222);max-height:calc(100vh - 200px);overflow:auto;text-align:justify;text-wrap:pretty}
+#tur-bal .tur-txt p{margin:0 0 6px}
+#tur-bal .tur-txt ul,#tur-bal .tur-txt ol{margin:0 0 6px;padding-left:20px}
+#tur-bal .tur-txt ul{list-style:disc}
+#tur-bal .tur-txt ol{list-style:decimal}
+#tur-bal .tur-txt li{margin:2px 0;padding-left:2px}
+#tur-bal .tur-txt li>ul{margin:3px 0 2px;padding-left:18px;list-style:circle}
+#tur-bal .tur-txt>:last-child{margin-bottom:0}
+#tur-bal .tur-txt .nq{white-space:nowrap}
 #tur-bal .tur-barra{height:4px;border-radius:2px;background:var(--linha,#ccc);margin:0 0 12px;overflow:hidden}
 #tur-bal .tur-barra i{display:block;height:100%;background:var(--agua,#1b6ca8);transition:width .25s ease}
 #tur-bal .tur-bts{display:flex;align-items:center;gap:8px}
@@ -9609,7 +10839,10 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color],input
 #tur-oferta{position:fixed;inset:0;z-index:99995;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #tur-oferta .tur-caixa{box-sizing:border-box;width:430px;max-width:100%;background:var(--card,#fff);color:var(--tinta,#222);border:2px solid var(--agua,#1b6ca8);border-radius:14px;padding:20px;box-shadow:0 10px 32px rgba(0,0,0,.45)}
 #tur-oferta h2{margin:0 0 8px;font-size:21px;color:var(--agua,#1b6ca8)}
-#tur-oferta p{margin:0 0 10px;font-size:15px;line-height:1.45}
+#tur-oferta p{margin:0 0 10px;font-size:15px;line-height:1.45;text-align:justify}
+#tur-oferta .tur-corpo{margin:0 0 10px;font-size:15px;line-height:1.45;text-align:justify}
+#tur-oferta .tur-corpo ul{margin:6px 0 0;padding-left:22px;list-style:disc}
+#tur-oferta .tur-corpo li{margin:2px 0}
 #tur-oferta .tur-peq{font-size:13px;color:var(--tinta-2,#555)}
 #tur-oferta .tur-bts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}
 @media (prefers-reduced-motion:reduce){#tur-foco,#tur-bal,#tur-bal .tur-barra i{transition:none}}
@@ -9617,7 +10850,7 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color],input
 </style>
 <script id="tur-js">
 /* Tutorial guiado: escurece a tela, deixa em destaque só a área explicada e mostra um balão.
-   window.gisTour.iniciar(passos)  -> começa o tutorial
+   window.gisTour.iniciar(passos, aoFim) -> começa o tutorial (aoFim, opcional, roda quando ele termina ou é pulado)
    window.gisTour.oferecer(chave, opcoes, aoAceitar) -> pergunta uma única vez (guarda a resposta no navegador)
    Passo: {sel: seletor CSS | [seletores] | função, t: título, x: texto (HTML simples), pos: "baixo|cima|dir|esq", pad: px, sempre: true, antes: função}
    Passo sem "sel" aparece no centro da tela. Passos cujo alvo não está visível são pulados. */
@@ -9639,13 +10872,27 @@ function alvos(p){
   return out.filter(visivel);
 }
 function rolar(e){try{e.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"})}catch(x){try{e.scrollIntoView(false)}catch(y){}}}
+/* retângulo do elemento já cortado pelas áreas com rolagem em volta dele (ex.: o corpo de uma janela): só destaca o que está à vista */
+function recortado(e){
+  var q=e.getBoundingClientRect(),l=q.left,t=q.top,r=q.right,b=q.bottom,p=e.parentElement;
+  while(p&&p!==document.body&&p!==document.documentElement){
+    var cs=getComputedStyle(p);
+    if(/(auto|scroll)/.test(cs.overflowY)||/(auto|scroll)/.test(cs.overflowX)){
+      var z=p.getBoundingClientRect(),l2=Math.max(l,z.left),t2=Math.max(t,z.top),r2=Math.min(r,z.right),b2=Math.min(b,z.bottom);
+      if(r2-l2<1||b2-t2<1)return q; /* fora da área à vista: mantém o retângulo inteiro */
+      l=l2;t=t2;r=r2;b=b2;
+    }
+    p=p.parentElement;
+  }
+  return{left:l,top:t,right:r,bottom:b};
+}
 function retangulo(a,pad){
   var l=1e9,t=1e9,r=-1e9,b=-1e9,vw=window.innerWidth,vh=window.innerHeight;
-  a.forEach(function(e){var q=e.getBoundingClientRect();l=Math.min(l,q.left);t=Math.min(t,q.top);r=Math.max(r,q.right);b=Math.max(b,q.bottom)});
+  a.forEach(function(e){var q=recortado(e);l=Math.min(l,q.left);t=Math.min(t,q.top);r=Math.max(r,q.right);b=Math.max(b,q.bottom)});
   l=Math.max(2,l-pad);t=Math.max(2,t-pad);r=Math.min(vw-2,r+pad);b=Math.min(vh-2,b+pad);
   return{left:l,top:t,right:r,bottom:b,width:r-l,height:b-t};
 }
-function iniciar(passos){
+function iniciar(passos,aoFim){
   if(ativo)return;
   var lista=passos.filter(function(p){return !p.sel||p.sempre||alvos(p).length});
   if(!lista.length)return;
@@ -9655,7 +10902,7 @@ function iniciar(passos){
   bal.setAttribute("role","dialog");bal.setAttribute("aria-live","polite");bal.setAttribute("aria-labelledby","tur-tit");
   var cab=el("div","tur-cab"),tit=el("h3","tur-tit");tit.id="tur-tit";var num=el("span","tur-n");
   cab.appendChild(tit);cab.appendChild(num);
-  var txt=el("p","tur-txt"),barra=el("div","tur-barra"),prog=el("i");barra.appendChild(prog);
+  var txt=el("div","tur-txt"),barra=el("div","tur-barra"),prog=el("i");barra.appendChild(prog);
   var bts=el("div","tur-bts"),pula=el("button","tur-btn link","Pular tutorial"),esp=el("span","tur-esp"),
       volta=el("button","tur-btn","Anterior"),avanca=el("button","tur-btn ok","Próximo"),seta=el("span","tur-seta");
   [pula,volta,avanca].forEach(function(b){b.type="button"});
@@ -9667,6 +10914,7 @@ function iniciar(passos){
     document.removeEventListener("keydown",tecla,true);window.removeEventListener("resize",reposiciona);window.removeEventListener("scroll",reposiciona,true);
     [bloq,foco,bal].forEach(function(n){if(n.parentNode)n.parentNode.removeChild(n)});
     ativo=null;if(ant&&ant.focus){try{ant.focus()}catch(x){}}
+    if(aoFim){try{aoFim()}catch(x){}}
   }
   function posiciona(p,r){
     var bw=bal.offsetWidth,bh=bal.offsetHeight,vw=window.innerWidth,vh=window.innerHeight,g=16,m=8;
@@ -9694,11 +10942,79 @@ function iniciar(passos){
       else seta.style.top=Math.max(16,Math.min(cy-y-7,bh-30))+"px",seta.style.left="";
     }
   }
+  /* Largura do balão: a cada passo, escolhe (entre MINW e MAXW) a largura em que o texto justificado quebra melhor:
+     sem palavra solta na última linha e sem linhas muito esticadas. O resultado fica guardado por passo. */
+  /* palavras com hífen ou barra ("mostrá-la", "falsa-cor", "Mostrar/ocultar") não podem quebrar no meio da linha */
+  function semQuebra(h){
+    return String(h).split(/(<[^>]+>)/).map(function(t){
+      return t.charAt(0)==="<"?t:t.replace(/[\p{L}\d]+(?:[-\/][\p{L}\d]+)+/gu,'<span class="nq">$&</span>');
+    }).join("");
+  }
+  var MINW=320,MAXW=410,PASSO=2,LIM_ESP=0.5,PESO_ESP=4,LIM_ULT=0.35,PESO_ULT=60,cacheW={};
+  function custoLargura(){
+    var blocos=txt.querySelectorAll("p,li"),custo=0,total=0;
+    for(var b=0;b<blocos.length;b++){
+      var bl=blocos[b],cs=getComputedStyle(bl),pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0;
+      var disp=bl.clientWidth-pl-pr,sp=(parseFloat(cs.fontSize)||15)*0.26,alt=parseFloat(cs.lineHeight)||21;
+      var toks=[],tw=document.createTreeWalker(bl,NodeFilter.SHOW_TEXT,null),n,fimEsp=true;
+      while((n=tw.nextNode())){
+        var t=n.nodeValue;
+        if(n.parentNode.closest("p,li")!==bl){fimEsp=true;continue}
+        var re=/\S+/g,m;
+        while((m=re.exec(t))){
+          var rg=document.createRange();rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);
+          var rs=rg.getClientRects();if(!rs.length)continue;
+          var esp=m.index>0?true:fimEsp,a=rs[0],z=rs[rs.length-1];
+          toks.push({l:a.left,r:a.right,y:(a.top+a.bottom)/2,esp:esp});
+          if(rs.length>1)toks.push({l:z.left,r:z.right,y:(z.top+z.bottom)/2,esp:false}); // palavra que quebra em duas linhas (ex.: depois de "/")
+        }
+        fimEsp=/\s$/.test(t);
+      }
+      var lin=[];
+      toks.forEach(function(k){
+        var u=lin[lin.length-1];
+        if(!u||k.y>u.y+alt*0.5)lin.push({y:k.y,l:k.l,r:k.r,n:1,g:0});
+        else{u.r=Math.max(u.r,k.r);u.n++;if(k.esp)u.g++;u.y=k.y}
+      });
+      total+=lin.length;
+      for(var q=0;q<lin.length-1;q++){
+        var L=lin[q];
+        if(L.g<1){custo+=8;continue} // linha com uma palavra só não dá para justificar
+        var s=((disp-(L.r-L.l))/L.g)/sp; // quanto cada espaço cresce, em "espaços"
+        if(s>LIM_ESP)custo+=(s-LIM_ESP)*(s-LIM_ESP)*PESO_ESP;
+      }
+      if(lin.length>1){
+        var U=lin[lin.length-1],rz=(U.r-U.l)/disp;
+        if(U.n===1)custo+=12;
+        else if(rz<LIM_ULT)custo+=(LIM_ULT-rz)*PESO_ULT;
+      }
+    }
+    return custo+total*0.12;
+  }
+  function ajustaLargura(p,r){
+    var vw=window.innerWidth,teto=Math.min(MAXW,vw-16),piso=Math.min(MINW,vw-16);
+    if(r&&p.pos==="dir")teto=Math.min(teto,vw-24-r.right); // tem de caber ao lado do alvo
+    if(r&&p.pos==="esq")teto=Math.min(teto,r.left-24);
+    if(teto<piso)teto=piso;
+    var k=i+"|"+piso+"|"+teto,w=cacheW[k];
+    if(w==null){
+      var melhor=1e9;w=piso;
+      txt.style.textAlign="left"; // a quebra de linha é a mesma do texto justificado; assim dá para medir o quanto cada linha teria de esticar
+      for(var x=piso;x<=teto;x+=PASSO){
+        bal.style.width=x+"px";
+        var c=custoLargura()+Math.abs(x-350)/60;
+        if(c<melhor-1e-6){melhor=c;w=x}
+      }
+      txt.style.textAlign="";
+      cacheW[k]=w;
+    }
+    bal.style.width=w+"px";
+  }
   function mostra(){
     var p=lista[i],a;
     if(p.antes){try{p.antes()}catch(e){}}
     a=p.sel?alvos(p):[];
-    tit.textContent=p.t||"";txt.innerHTML=p.x||"";
+    tit.textContent=p.t||"";txt.innerHTML=semQuebra(p.x||"");
     num.textContent=(i+1)+" de "+lista.length;prog.style.width=((i+1)/lista.length*100)+"%";
     volta.disabled=i===0;avanca.textContent=i===lista.length-1?"Concluir":"Próximo";
     if(a.length){
@@ -9706,10 +11022,10 @@ function iniciar(passos){
       var r=retangulo(a,p.pad==null?6:p.pad);
       bloq.className="";foco.style.display="block";
       foco.style.left=r.left+"px";foco.style.top=r.top+"px";foco.style.width=r.width+"px";foco.style.height=r.height+"px";
-      posiciona(p,r);
+      ajustaLargura(p,r);posiciona(p,r);
     }else{
       bloq.className="cheio";foco.style.display="none";
-      posiciona(p,null);
+      ajustaLargura(p,null);posiciona(p,null);
     }
     avanca.focus({preventScroll:true});
   }
@@ -9739,7 +11055,7 @@ function oferecer(chave,o,aceitar){
   var ant=document.activeElement,ov=el("div"),cx=el("div","tur-caixa");
   ov.id="tur-oferta";cx.setAttribute("role","dialog");cx.setAttribute("aria-modal","true");cx.setAttribute("aria-labelledby","tur-of-t");
   var h=el("h2",null,o.titulo);h.id="tur-of-t";cx.appendChild(h);
-  var p1=el("p");p1.innerHTML=o.texto;cx.appendChild(p1);
+  var p1=el("div","tur-corpo");p1.innerHTML=o.texto;cx.appendChild(p1);
   cx.appendChild(el("p","tur-peq",o.nota||"Essa pergunta aparece só uma vez. Depois, você pode abrir o tutorial quando quiser pelo botão de ajuda."));
   var bts=el("div","tur-bts"),nao=el("button","tur-btn","Agora não"),sim=el("button","tur-btn ok","Sim, mostrar o tutorial");
   nao.type="button";sim.type="button";bts.appendChild(nao);bts.appendChild(sim);cx.appendChild(bts);ov.appendChild(cx);document.body.appendChild(ov);
@@ -9764,6 +11080,12 @@ window.gisTour={iniciar:iniciar,oferecer:oferecer,ativo:function(){return !!ativ
 #dica-tip{display:none;position:fixed;left:0;top:0;z-index:99000;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));pointer-events:none;background:var(--card,#fff);color:var(--tinta,#222);border:2px solid var(--agua,#1b6ca8);border-radius:10px;padding:9px 12px 10px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:14px;line-height:1.4;text-align:left;font-weight:400;letter-spacing:0;text-transform:none;white-space:normal}
 #dica-tip .dica-t{font-size:15px;font-weight:700;color:var(--agua,#1b6ca8);margin:0 0 3px}
 #dica-tip .dica-x{display:block}
+#dica-tip .dica-x p{margin:0 0 4px}
+#dica-tip .dica-x ul,#dica-tip .dica-x ol{margin:0 0 4px;padding-left:18px;list-style:disc}
+#dica-tip .dica-x ol{list-style:decimal}
+#dica-tip .dica-x li{margin:1px 0}
+#dica-tip .dica-x li>ul{margin:2px 0;list-style:circle}
+#dica-tip .dica-x>:last-child{margin-bottom:0}
 [data-dica]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 [data-dica]:disabled{pointer-events:none}
 @media print{#dica-tip{display:none!important}}
@@ -9772,7 +11094,7 @@ window.gisTour={iniciar:iniciar,oferecer:oferecer,ativo:function(){return !!ativ
 (function(){
 "use strict";
 /* Usa os mesmos textos do tutorial (PASSOS_TUTORIAL_*): cada passo que aponta para uma ferramenta vira uma dica dela. */
-var EXCL=["#menubar","aside.camadas","#map","#pagina",".dir .abas"];
+var EXCL=["#menubar","aside.camadas","#menu-ctx","#map","#pagina",".dir .abas"];
 var passos=window.PASSOS_TUTORIAL_MAPA||window.PASSOS_TUTORIAL_LAYOUT||[];
 var tip=null,alvo=null,tEsp=null,tLongo=null,tOculta=null,ultToque=0,bloqClique=0,seguro=false,xy=null;
 
@@ -9814,7 +11136,7 @@ function mostrar(el,toque){
   }
   tip.textContent="";
   var t=document.createElement("div");t.className="dica-t";t.textContent=el.dataset.dicaT||"";
-  var x=document.createElement("span");x.className="dica-x";x.innerHTML=el.dataset.dica||"";
+  var x=document.createElement("div");x.className="dica-x";x.innerHTML=el.dataset.dica||"";
   tip.appendChild(t);tip.appendChild(x);
   tip.style.display="block";
   var r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,vw=window.innerWidth,vh=window.innerHeight,m=8;
