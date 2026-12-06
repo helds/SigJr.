@@ -132,7 +132,27 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 .dlg-box [hidden]{display:none}
 .dlg-box label.rd{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px}
 .dlg-box input[type=radio],.dlg-box input[type=checkbox]{width:auto;margin:0}
+.dlg-box{max-height:92vh;overflow:auto}
 .dlg-box.calc{max-width:760px;max-height:92vh;overflow:auto}
+.pac-sub{margin:0 0 14px;font-size:14px;line-height:1.4;opacity:.75}
+.pac-card{border:2px solid var(--linha);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:rgba(0,0,0,.03)}
+.pac-card .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-bottom:4px}
+.pac-card .v{font-size:17px;font-weight:700;word-break:break-word}
+.pac-card .n{font-size:13px;line-height:1.4;opacity:.75;margin-top:4px}
+.pac-grp{margin-top:12px}
+.pac-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.pac-chip{border-radius:999px;padding:3px 10px;font-size:13px;background:rgba(30,122,77,.12);border:1px solid rgba(30,122,77,.35)}
+.pac-dica{margin-top:14px!important;padding-top:10px;border-top:1px solid var(--linha)}
+.pac-acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.pac-acoes .mini{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;text-align:left;height:auto}
+.pac-acoes small{font-size:12px;font-weight:400;opacity:.8}
+@media(max-width:420px){.pac-acoes{grid-template-columns:1fr}}
+.dlg-box.pac-dlg{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.pac-corpo{flex:1 1 auto;min-height:0;overflow:auto;padding:20px 20px 8px}
+.dlg-bts.pac-fim{flex:none;display:flex;justify-content:flex-end;gap:8px;margin:0;padding:12px 20px 16px;border-top:1px solid var(--linha)}
+.pac-bts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pac-uf{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;max-height:170px;overflow:auto;border:2px solid var(--linha);border-radius:8px;padding:6px 8px;margin-bottom:10px}
+.pac-uf label.rd{margin:0;font-size:14px}
 .calc-linha{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .calc-linha label.rd{margin:0;white-space:nowrap;flex:none}
 .calc-linha input:not([type=radio]),.calc-linha select{flex:1;min-width:0;margin-bottom:0}
@@ -241,6 +261,7 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 #tab-badge[hidden]{display:none}
 #tab-barra{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px;border-bottom:2px solid var(--linha);background:var(--bg-suave)}
 #tab-barra .mini{padding:4px 10px;font-size:13px}
+#tab-barra .tab-sep{flex:none;align-self:stretch;width:2px;margin:2px 4px;background:var(--linha);border-radius:1px}
 /* os botões ficam numa linha só (computador, tablet e celular); se passarem da largura, aparece a barra de rolagem horizontal */
 #tab-barra{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;-webkit-overflow-scrolling:touch}
 #tab-barra .mini{flex:none;white-space:nowrap}
@@ -257,8 +278,6 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 #tab-corpo tr.edit td{background:rgba(255,230,120,.22)}
 #tab-corpo tr.sel td{background:rgba(242,163,58,.35)}
 #tab-corpo input.cel-ed{font:inherit;width:100%;min-width:90px;padding:2px 6px;border:2px solid var(--agua);border-radius:4px;background:var(--bg-campo);color:var(--tinta)}
-#tab-corpo .del-x{border:0;background:none;color:#c0392b;cursor:pointer;opacity:.6;padding:0 4px;font-size:13px}
-#tab-corpo .del-x:hover{opacity:1}
 #tab-corpo th .th-in{display:flex;align-items:center;gap:6px}
 .b.active,.b.active:hover{background:var(--agua);border-color:var(--agua);color:#fff}
 .b.active svg{stroke:#fff}
@@ -1937,11 +1956,18 @@ html[data-tema]{--regua-texto:var(--papel)}
         <div id="tab-barra">
           <button class="mini" id="t-todas" type="button">Selecionar tudo</button>
           <button class="mini" id="t-inv" type="button">Inverter seleção</button>
+          <span class="tab-sep" role="separator" aria-orientation="vertical"></span>
           <button class="mini" id="t-desel" type="button">Desselecionar</button>
+          <button class="mini perigo" id="t-del" type="button">Excluir selecionadas</button>
+          <span class="tab-sep" role="separator" aria-orientation="vertical"></span>
+          <button class="mini" id="t-expsel" type="button" title="Exportar as feições selecionadas (de todas as camadas) como shapefile .zip">Exportar seleção</button>
           <button class="mini" id="t-zoom" type="button">Zoom na seleção</button>
+          <span class="tab-sep" role="separator" aria-orientation="vertical"></span>
           <button class="mini" id="t-campo" type="button">Adicionar coluna</button>
           <button class="mini" id="t-delcol" type="button">Excluir coluna</button>
-          <button class="mini perigo" id="t-del" type="button">Excluir selecionadas</button>
+          <span class="tab-sep" role="separator" aria-orientation="vertical"></span>
+          <button class="mini" id="t-exp" type="button" title="Exportar a tabela de atributos (CSV, Excel ou JSON)">Exportar tabela</button>
+          <button class="mini" id="t-imp" type="button" title="Importar valores de um arquivo (CSV, Excel ou JSON) para esta camada, casando por uma coluna-chave">Importar tabela</button>
         </div>
         <div id="tab-corpo"></div>
       </div>
@@ -5574,7 +5600,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
   /* ---------- Tutorial guiado do mapa (balões + tela escurecida) ---------- */
   var PASSOS_TUTORIAL_MAPA=[
     {t:"Bem-vindo ao SigJr!",x:"<p>Este tutorial rápido mostra como montar um mapa:</p><ul><li>De <b>adicionar camadas</b> até o que <b>cada ferramenta</b> faz;</li><li>Como ajustar cores e rótulos nas <b>Propriedades</b> da camada.</li></ul><p>Como usar:</p><ul><li><b>Próximo</b> (ou a seta → do teclado) avança;</li><li><b>Pular tutorial</b> (ou a tecla Esc) sai.</li></ul>"},
-    {sel:"#menubar",t:"Barra de menus",pos:"baixo",x:"<ul><li><b>Visualizar</b>: mover o mapa, ver tudo, voltar ou avançar entre vistas e ligar as coordenadas do cursor;</li><li><b>Desenhar feições</b>: ponto, linha, polígono, círculo, retângulo e elipse;</li><li><b>Vetor</b>: geoprocessamento (buffer, recortar, dissolver, união, interseção…);</li><li><b>Tema</b>: muda as cores do site;</li><li><b>Ajuda</b>: abre este tutorial de novo ou mostra os créditos do projeto.</li></ul>"},
+    {sel:"#menubar",t:"Barra de menus",pos:"baixo",x:"<ul><li><b>Visualizar</b>: mover o mapa, ver tudo, voltar ou avançar entre vistas e ligar as coordenadas do cursor;</li><li><b>Desenhar feições</b>: ponto, linha, polígono, círculo, retângulo e elipse;</li><li><b>Vetor</b>: geoprocessamento (buffer, recortar, dissolver, união, interseção…);</li><li><b>Pacote</b>: exportar um recorte das malhas em .zip e importar pacotes de uma pasta;</li><li><b>Tema</b>: muda as cores do site;</li><li><b>Ajuda</b>: abre este tutorial de novo ou mostra os créditos do projeto.</li></ul>"},
     {sel:"#add-cam",t:"1. Adicionar uma camada",pos:"dir",antes:tutFechaMenu,x:"<p>Tudo começa aqui. Clique em <b>Adicionar</b> e escolha entre:</p><ul><li><b>Malhas do IBGE</b> (Brasil, regiões ou estados);</li><li><b>Países do mundo</b> (Natural Earth);</li><li><b>Mapas virtuais de fundo</b> (OpenStreetMap, Esri, EOX);</li><li><b>Arquivo do seu computador</b> (.zip de shapefile, .kml/.kmz, planilha .csv/.txt/.xlsx/.ods, .gpkg ou .tif).</li></ul>"},
     {sel:"aside.camadas",t:"2. A lista de camadas",pos:"dir",antes:tutFechaMenu,x:"<ul><li>Cada camada adicionada aparece aqui, com um controle para <b>mostrar ou ocultar</b>;</li><li>A alça de pontinhos permite <b>arrastar para mudar a ordem</b>;</li><li>A camada de cima fica por cima no mapa.</li></ul>"},
     {sel:function(){return["aside.camadas","#menu-ctx"]},t:"Menu da camada",pos:"dir",antes:tutAbreMenuCamada,x:"<p>Clique com o <b>botão direito</b> numa camada para abrir o <b>menu da camada</b>, que aparece aberto aqui como exemplo, com:</p><ul><li>Propriedades e tabela de atributos;</li><li>Aproximar;</li><li>Renomear e duplicar;</li><li>Copiar e colar estilo;</li><li>Mover e agrupar;</li><li>Mostrar/ocultar;</li><li>Exportar e remover.</li></ul>"},
@@ -5588,7 +5614,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     {sel:["#b-aprox","#b-afast"],t:"Aproximar e Afastar",x:"Clique em um dos botões e depois no mapa para dar zoom mais perto ou mais longe."},
     {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"<p>Voltam ou repetem as últimas ações no mapa. Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>"},
     {sel:"#b-regua",t:"Régua",x:"<p>Mede no mapa. Fica ativa quando há camadas.</p><ul><li>Aba <b>Traçar</b>: clique nos pontos e veja distância entre eles;</li><li>Aba <b>Feição</b>: clique numa feição de qualquer camada e veja:<ul><li>Polígono: área e perímetro;</li><li>Linha: comprimento;</li><li>Ponto: coordenadas;</li><li>Círculo desenhado: raio, diâmetro e área.</li></ul></li></ul>"},
-    {sel:"#b-tabela",t:"Tabela de atributos",x:"<p>Abre a tabela da <b>camada ativa</b>. Nela você pode:</p><ul><li>Selecionar linhas, inverter a seleção e dar zoom na seleção;</li><li>Adicionar e excluir colunas;</li><li>Excluir feições.</li></ul>"},
+    {sel:"#b-tabela",t:"Tabela de atributos",x:"<p>Abre a tabela da <b>camada ativa</b>. Nela você pode:</p><ul><li>Selecionar linhas, inverter a seleção e dar zoom na seleção;</li><li>Adicionar e excluir colunas;</li><li>Exportar a tabela (CSV, Excel ou JSON) e importar valores de um arquivo, casando as linhas por uma coluna-chave;</li><li>Excluir feições.</li></ul>"},
     {sel:"#b-calc",t:"Calcular",x:"<b>Calculadora de campo</b>: cria ou atualiza um campo da tabela a partir de uma expressão."},
     {sel:"#b-proj",t:"Projeções",x:"<p>Mostra ou esconde as <b>opções de projeção</b> do mapa.</p><ul><li>Ao ligar, aparece no canto superior esquerdo do mapa o botão com o nome da projeção, e a lista se abre;</li><li>Escolha, por exemplo, Web Mercator, SIRGAS 2000 ou UTM;</li><li>A projeção muda o desenho das feições.</li></ul>"},
     {sel:"#b-selec",t:"Selecionar feição",x:"<ul><li>Clique nas feições do mapa para selecioná-las (elas ficam amarelas);</li><li>Segure Shift ou Ctrl para escolher várias;</li><li>Clique de novo no botão para sair.</li></ul>"},
@@ -5853,6 +5879,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       {r:"Buffer…",f:runBuffer,ex:"buffer"},{r:"Recortar…",f:runClip,ex:"recortar"},{r:"Fecho convexo…",f:runConvexHull,ex:"convexo"},{r:"Diferença…",f:runDifference,ex:"diferenca"},
       {r:"Dissolver…",f:runDissolve,ex:"dissolver"},{r:"Interseção…",f:runIntersect,ex:"intersecao"},{r:"Diferença simétrica…",f:runSymmetricalDifference,ex:"simetrica"},{r:"União…",f:runUnion,ex:"uniao"},
       "-",{r:"Eliminar polígonos selecionados…",f:runEliminateSelected,ex:"eliminar"},{r:"Limpar geometria…",f:runLimparGeometria,ex:"limpar"}]},
+    {n:"Pacote",it:[{r:"Exportar…",f:function(){PAC.exportar()}},{r:"Importar…",f:function(){PAC.importar()}}]},
     {n:"Tema",it:(window.gisTema?window.gisTema.lista:["claro"]).map(function(k){
       return {r:function(){return (window.gisTema&&window.gisTema.get()===k?"\u2713 ":"\u2003 ")+window.gisTema.nome(k)},f:function(){window.gisTema.set(k)}};
     })},
@@ -6647,6 +6674,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
     var itens=[
       {r:"Propriedades… (Ctrl+Shift+P)",f:function(){abrirPropriedades(c)}},
       {r:"Abrir tabela de atributos",off:!!c.isRaster,f:function(){ativaId=c.id;renderCamadas();mostrarTabela(true)}},
+      {r:"Exportar tabela de atributos… (CSV, Excel, JSON)",off:!!c.isRaster,f:function(){ativaId=c.id;renderCamadas();exportarTabela(c)}},
+      {r:"Importar tabela de atributos…",off:!!c.isRaster,f:function(){ativaId=c.id;renderCamadas();importarTabela(c)}},
       "-",
       {r:"Aproximar à camada",f:function(){aproximarCamada(c)}},
       {r:"Aproximar à seleção (Ctrl+J)",off:!c.sel.size,f:function(){aproximarSelecao(c)}},"-",
@@ -6796,6 +6825,250 @@ const POINT_ANCHOR_TO_DIRECTION = {
     row.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target===row){e.preventDefault();clicar(e)}});
   })();
   byId("fundo-vis").addEventListener("click",function(){if(fundo){aplicarFundo({k:fundo.k,visible:!fundo.visible});empilhar(false,true)}});
+  /* ---------- Pacotes de malhas (.zip): exportar um recorte, mapear a pasta e listar o que está instalado ----------
+     Nada é copiado para dentro do app: guardamos só a referência da pasta (File System Access API, em IndexedDB).
+     Formato do pacote: um .zip com "pacote.json" ({formato:"sigjr-pacote",itens:[{t,u,s,arq}]}) + os .zip das malhas nos mesmos caminhos de zips/.
+     Sem showDirectoryPicker (Firefox, Safari/iPhone), o pacote é baixado e reaberto com "Abrir pacote…" (vale até fechar a página). */
+  var PAC=(function(){
+    var FSA=typeof window.showDirectoryPicker==="function",pasta=null,avulsos=[],cacheM={},carregado=false,cb=null;
+    function nomeArq(t,s,u){
+      if(t==="brasil")return s==="sem"?"BR_Pais_2025":"BR_UF_2025 (1)";
+      if(t==="mundo")return "mundo/ne_10m_admin_0_countries"+(s==="lagos"?"_lakes":"");
+      return s==="sem"?"estados/"+u+"_UF_2025":"municipios/"+u+"_Municipios_2025";
+    }
+    function dbAbrir(){return new Promise(function(ok,no){var r=indexedDB.open("sigjr-pacotes",1);r.onupgradeneeded=function(){r.result.createObjectStore("k")};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
+    async function dbLer(k){try{var d=await dbAbrir();return await new Promise(function(ok){var q=d.transaction("k").objectStore("k").get(k);q.onsuccess=function(){ok(q.result||null)};q.onerror=function(){ok(null)}})}catch(e){return null}}
+    async function dbGravar(k,v){try{var d=await dbAbrir();await new Promise(function(ok,no){var t=d.transaction("k","readwrite");t.objectStore("k").put(v,k);t.oncomplete=ok;t.onerror=function(){no(t.error)}})}catch(e){console.error(e)}}
+    async function carregar(){if(carregado)return;carregado=true;pasta=await dbLer("pasta")}
+    async function perm(hd,modo,pedir){var o={mode:modo};try{if((await hd.queryPermission(o))==="granted")return true;if(pedir)return (await hd.requestPermission(o))==="granted"}catch(e){}return false}
+    async function zipsDaPasta(dir,prof,out){
+      for await(var e of dir.values()){
+        if(e.kind==="file"&&/\.zip$/i.test(e.name))out.push(await e.getFile());
+        else if(e.kind==="directory"&&prof<2)await zipsDaPasta(e,prof+1,out);
+      }
+    }
+    // lê só o pacote.json de cada .zip; zips sem ele (ou de outro tipo) são ignorados
+    async function manifesto(f){
+      var ch=f.name+"|"+f.size+"|"+f.lastModified;
+      if(cacheM[ch]!==undefined)return cacheM[ch];
+      var m=null;
+      try{var z=await JSZip.loadAsync(f),e=z.file("pacote.json");if(e){var j=JSON.parse(await e.async("text"));if(j&&j.formato==="sigjr-pacote"&&Array.isArray(j.itens))m=j}}catch(x){}
+      return (cacheM[ch]=m);
+    }
+    // mescla todos os .zip: a mesma malha em vários pacotes vira um item só; malhas que só existem em um pacote entram normalmente
+    async function montar(){
+      var fs=avulsos.slice(),m={};
+      if(pasta&&await perm(pasta.h,"read",false)){try{await zipsDaPasta(pasta.h,0,fs)}catch(e){console.error(e)}}
+      fs.sort(function(a,b){return a.name<b.name?-1:a.name>b.name?1:0});
+      for(var i=0;i<fs.length;i++){
+        var mf=await manifesto(fs[i]);if(!mf)continue;
+        mf.itens.forEach(function(it){var k=it.t+":"+(it.u||"")+":"+it.s;if(!m[k])m[k]={f:fs[i],arq:it.arq,t:it.t,u:it.u,s:it.s}});
+      }
+      return m;
+    }
+    function ultimo(){try{return JSON.parse(localStorage.getItem("sigjr:pacote:ult"))}catch(e){return null}}
+    async function exportar(sel){
+      var itens=[];
+      sel.brasil.forEach(function(s){itens.push({t:"brasil",s:s,arq:nomeArq("brasil",s)})});
+      (sel.mundo||[]).forEach(function(s){itens.push({t:"mundo",s:s,arq:nomeArq("mundo",s)})});
+      sel.ufs.forEach(function(u){sel.subs.forEach(function(s){itens.push({t:"estados",u:u,s:s,arq:nomeArq("estados",s,u)})})});
+      if(!itens.length){aviso("Marque ao menos uma opção para exportar.");return false}
+      if(!window.JSZip){aviso("Biblioteca de zip (JSZip) não carregou — verifique sua conexão.");return false}
+      var dir=null; // a pasta é escolhida ANTES de baixar as malhas, enquanto o toque do usuário ainda vale para o navegador
+      if(FSA){
+        try{
+          if(pasta&&await perm(pasta.h,"readwrite",true))dir=pasta.h;
+          else{dir=await window.showDirectoryPicker({id:"sigjr-pacotes",mode:"readwrite"});pasta={h:dir,nome:dir.name};await dbGravar("pasta",pasta)}
+        }catch(e){if(e&&e.name==="AbortError"){aviso("Exportação cancelada.");return false}console.error(e);dir=null}
+      }
+      var z=new JSZip(),ok=[];
+      for(var i=0;i<itens.length;i++){
+        aviso("Baixando malha "+(i+1)+" de "+itens.length+"…",60000);
+        try{var r=await fetch(ZIPS_BASE+itens[i].arq+".zip");if(!r.ok)throw new Error(r.status);z.file(itens[i].arq+".zip",await r.blob());ok.push(itens[i])}catch(e){console.error(e)}
+      }
+      if(!ok.length){aviso("Não consegui baixar nenhuma malha.");return false}
+      z.file("pacote.json",JSON.stringify({formato:"sigjr-pacote",v:1,criado:new Date().toISOString(),itens:ok}));
+      var blob=await z.generateAsync({type:"blob",compression:"STORE"}),d=new Date(),p2=function(n){return (n<10?"0":"")+n};
+      var nome="SigJr_pacote_"+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+"-"+p2(d.getHours())+p2(d.getMinutes())+".zip",local="";
+      if(dir){try{var fh=await dir.getFileHandle(nome,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();local=dir.name}catch(e){console.error(e)}}
+      if(!local)baixarBlob(blob,nome);
+      try{localStorage.setItem("sigjr:pacote:ult",JSON.stringify({nome:nome,pasta:local,quando:d.toISOString()}))}catch(e){}
+      var falt=itens.length-ok.length;
+      aviso("Pacote com "+ok.length+" malha(s) "+(local?"salvo na pasta “"+local+"”: ":"baixado: ")+nome+"."+(local?"":" Para usá-lo, vá em Pacotes instalados › Abrir pacote…")+(falt?" "+falt+" malha(s) não foram encontradas e ficaram de fora.":""),9000);
+      return true;
+    }
+    function mkInput(dir){
+      var i=document.createElement("input");i.type="file";i.style.display="none";
+      if(dir)i.setAttribute("webkitdirectory","");else{i.accept=".zip,application/zip,application/x-zip-compressed";i.multiple=true}
+      i.addEventListener("change",function(){var fs=Array.from(i.files).filter(function(f){return /\.zip$/i.test(f.name)});i.value="";if(cb)cb(fs)});
+      document.body.appendChild(i);return i;
+    }
+    var inArq=null,inDir=null;
+    function addAvulsos(fs){
+      fs.forEach(function(f){if(!avulsos.some(function(a){return a.name===f.name&&a.size===f.size&&a.lastModified===f.lastModified}))avulsos.push(f)});
+    }
+    function cx(txt,val,marcado){var lb=h("label","rd"),i=h("input");i.type="checkbox";i.value=val;i.checked=!!marcado;lb.appendChild(i);lb.appendChild(document.createTextNode(txt));return lb}
+    function btn(txt,cls,fn){var b=h("button",cls,txt);b.type="button";b.addEventListener("click",fn);return b}
+    function marcados(c){return Array.from(c.querySelectorAll("input:checked")).map(function(i){return i.value}).filter(function(v){return v!=="*"})}
+
+    function iniciarInputs(){if(!inArq){inArq=mkInput(false);inDir=mkInput(true)}}
+    // cartão "Pasta mapeada": pasta lembrada, pedido de permissão (se o navegador exigir) e último pacote exportado
+    async function status(topo,refrescar){
+      topo.innerHTML="";
+      var card=h("div","pac-card");
+      card.appendChild(h("div","k","Pasta mapeada"));
+      if(pasta){
+        var ok=await perm(pasta.h,"read",false);
+        card.appendChild(h("div","v",pasta.nome));
+        if(!ok){
+          card.appendChild(h("div","n","O navegador pede permissão de novo para ler esta pasta."));
+          var g=btn("Liberar acesso","mini ok",async function(){if(await perm(pasta.h,"read",true))refrescar();else aviso("Acesso à pasta negado.")});
+          g.style.marginTop="8px";card.appendChild(g);
+        }
+      }else{
+        card.appendChild(h("div","v","Nenhuma"));
+        card.appendChild(h("div","n",FSA?"Mapeie a pasta onde ficam os pacotes .zip.":"Este navegador não guarda a pasta: o que você abrir vale só até fechar a página."));
+      }
+      topo.appendChild(card);
+    }
+    var escolhaAtual=null,seqSel=0;
+    // opção "Pacotes instalados" do Adicionar: Categoria/Estado/variação só com o que existe nos pacotes
+    async function seletor(area){
+      var tk=++seqSel;
+      await carregar();escolhaAtual=null;
+      area.innerHTML="";area.appendChild(h("p",null,"Procurando pacotes…"));
+      var m=await montar(),ks=Object.keys(m),topo=h("div");
+      if(tk!==seqSel)return;
+      area.innerHTML="";area.appendChild(topo);
+      if(pasta&&!(await perm(pasta.h,"read",false))){
+        topo.appendChild(h("p",null,"O navegador pede permissão de novo para ler a pasta “"+pasta.nome+"”."));
+        topo.appendChild(btn("Liberar acesso à pasta","mini ok",async function(){if(await perm(pasta.h,"read",true))seletor(area);else aviso("Acesso à pasta negado.")}));
+      }
+      if(!ks.length){area.appendChild(h("p",null,"Nenhum pacote disponível. Use o menu Pacote › Importar."));return}
+      var temB=ks.some(function(k){return m[k].t==="brasil"}),temE=ks.some(function(k){return m[k].t==="estados"}),temM=ks.some(function(k){return m[k].t==="mundo"});
+      var lc=h("label",null,"Categoria"),cs=h("select"),lu=h("label",null,"Estado"),us=h("select"),sub=h("div"),o;
+      if(temB){o=h("option",null,"Brasil");o.value="brasil";cs.appendChild(o)}
+      if(temE){o=h("option",null,"Estados");o.value="estados";cs.appendChild(o)}
+      if(temM){o=h("option",null,"Países do mundo");o.value="mundo";cs.appendChild(o)}
+      function subs(){
+        sub.innerHTML="";var t=cs.value,u=t==="estados"?us.value:"",c=0;
+        ({brasil:[["sem","Sem estados"],["com","Com estados"]],estados:[["sem","Sem municípios"],["com","Com municípios"]],mundo:[["sem","Países inteiros"],["lagos","Países sem as áreas de lagos"]]})[t].forEach(function(x){
+          if(!m[t+":"+u+":"+x[0]])return;
+          var lb=h("label","rd"),r=h("input");r.type="radio";r.name="pac-sub";r.value=x[0];r.checked=c++===0;lb.appendChild(r);lb.appendChild(document.createTextNode(x[1]));sub.appendChild(lb);
+        });
+      }
+      function ufs(){
+        lu.hidden=cs.value!=="estados";us.innerHTML="";
+        Object.keys(UFS).filter(function(u){return m["estados:"+u+":sem"]||m["estados:"+u+":com"]}).forEach(function(u){var o2=h("option",null,UFS[u]+" ("+u+")");o2.value=u;us.appendChild(o2)});
+        subs();
+      }
+      cs.addEventListener("change",ufs);us.addEventListener("change",subs);
+      lc.appendChild(cs);lu.appendChild(us);area.appendChild(lc);area.appendChild(lu);area.appendChild(sub);ufs();
+      escolhaAtual=async function(){
+        var r=sub.querySelector("input:checked");if(!r)return;
+        var t=cs.value,u=t==="estados"?us.value:"",s=r.value,it=m[t+":"+u+":"+s];
+        var nome=t==="mundo"?(s==="lagos"?"Paises_do_Mundo_Lagos":"Paises_do_Mundo"):t==="brasil"?(s==="sem"?"Brasil":"Brasil_Estados"):(s==="sem"?u:u+"_Municipios");
+        try{
+          var z=await JSZip.loadAsync(it.f),ent=z.file(it.arq+".zip");if(!ent)throw new Error("a malha não está mais no pacote");
+          await abrirZip(new File([await ent.async("blob")],nome+".zip",{type:"application/zip"}));
+        }catch(err){console.error(err);aviso("Não consegui carregar: "+err.message)}
+      };
+    }
+    function carregarEscolha(){return escolhaAtual?escolhaAtual():Promise.resolve()}
+    function abrirDlg(titulo,conteudo){
+      var ov=byId("dlg"),box=h("div","dlg-box pac-dlg"),corpo=h("div","pac-corpo"),rod=h("div","dlg-bts pac-fim"),ant=document.activeElement;
+      box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+      corpo.appendChild(h("h2",null,titulo));box.appendChild(corpo);box.appendChild(rod);
+      function fechar(){ov.hidden=true;ov.innerHTML="";document.removeEventListener("keydown",tecla,true);if(ant&&ant.focus){try{ant.focus()}catch(x){}}}
+      function tecla(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fechar()}}
+      document.addEventListener("keydown",tecla,true);
+      conteudo(corpo,fechar,rod);
+      ov.innerHTML="";ov.appendChild(box);ov.hidden=false;
+    }
+    // menu Pacote › Exportar…
+    async function dialogoExportar(){
+      await carregar();
+      abrirDlg("Exportar pacote",function(box,fechar,rod){
+        box.appendChild(h("p",null,"Escolha o que levar no pacote .zip."));
+        box.appendChild(h("label",null,"Brasil"));
+        var b1=cx("Sem a divisão dos estados","sem"),b2=cx("Com a divisão dos estados","com");
+        box.appendChild(b1);box.appendChild(b2);
+        box.appendChild(h("label",null,"Países do mundo"));
+        var w1=cx("Países inteiros","sem"),w2=cx("Países sem as áreas de lagos","lagos");
+        box.appendChild(w1);box.appendChild(w2);
+        box.appendChild(h("label",null,"Estados"));
+        var todos=cx("Todos os estados","*"),gu=h("div","pac-uf");
+        Object.keys(UFS).forEach(function(k){gu.appendChild(cx(UFS[k],k))});
+        todos.querySelector("input").addEventListener("change",function(){var v=this.checked;gu.querySelectorAll("input").forEach(function(i){i.checked=v})});
+        box.appendChild(todos);box.appendChild(gu);
+        box.appendChild(h("label",null,"Em cada estado escolhido"));
+        var s1=cx("Sem os municípios","sem",true),s2=cx("Com os municípios","com");
+        box.appendChild(s1);box.appendChild(s2);
+        function vals(ls){return ls.map(function(l){return l.querySelector("input")}).filter(function(i){return i.checked}).map(function(i){return i.value})}
+        var bx=btn("Exportar .zip","mini ok",async function(){
+          var sel={brasil:vals([b1,b2]),mundo:vals([w1,w2]),ufs:marcados(gu),subs:vals([s1,s2])};
+          if(sel.ufs.length&&!sel.subs.length){aviso("Marque “sem” e/ou “com” municípios.");return}
+          bx.disabled=true;var ok=await exportar(sel);bx.disabled=false;if(ok)fechar();
+        });
+        rod.appendChild(btn("Cancelar","mini",fechar));rod.appendChild(bx);
+      });
+    }
+    function grupo(rot,itens){
+      var g=h("div","pac-grp"),c=h("div","pac-chips");
+      g.appendChild(h("div","k",rot));
+      itens.forEach(function(x){var e=h("span","pac-chip",x);c.appendChild(e)});
+      g.appendChild(c);return g;
+    }
+    // cartão "Disponível nos pacotes": o que foi lido, em etiquetas
+    async function resumo(res){
+      res.innerHTML="";
+      var card=h("div","pac-card");res.appendChild(card);
+      card.appendChild(h("div","k","Disponível nos pacotes"));
+      var carg=h("div","n","Procurando pacotes…");card.appendChild(carg);
+      var m=await montar(),ks=Object.keys(m);
+      carg.remove();
+      if(!ks.length){card.appendChild(h("div","n","Nenhum pacote compatível encontrado ainda."));return}
+      var b=["sem","com"].filter(function(s){return m["brasil::"+s]}).map(function(s){return s==="sem"?"Sem estados":"Com estados"}),
+          w=["sem","lagos"].filter(function(s){return m["mundo::"+s]}).map(function(s){return s==="sem"?"Inteiros":"Sem lagos"});
+      var gr={both:[],com:[],sem:[]};
+      Object.keys(UFS).forEach(function(u){
+        var a=!!m["estados:"+u+":sem"],c=!!m["estados:"+u+":com"];
+        if(a&&c)gr.both.push(u);else if(c)gr.com.push(u);else if(a)gr.sem.push(u);
+      });
+      if(b.length)card.appendChild(grupo("Brasil",b));
+      [["both","contorno e municípios"],["com","só municípios"],["sem","só contorno"]].forEach(function(x){
+        if(gr[x[0]].length)card.appendChild(grupo("Estados · "+x[1]+" ("+gr[x[0]].length+")",gr[x[0]]));
+      });
+      if(w.length)card.appendChild(grupo("Países do mundo",w));
+      card.appendChild(h("div","n pac-dica","Para colocar no mapa: Adicionar › Pacotes instalados."));
+    }
+    // menu Pacote › Importar…
+    async function dialogoImportar(){
+      await carregar();iniciarInputs();
+      abrirDlg("Importar pacotes",function(box,fechar,rod){
+        box.appendChild(h("p","pac-sub","Leia pacotes .zip exportados pelo SigJr. O app usa os arquivos onde eles estão, sem copiá-los."));
+        var topo=h("div"),acoes=h("div","pac-acoes"),res=h("div");
+        function acao(t,d,cls,fn){var b=h("button",cls);b.type="button";b.appendChild(h("span",null,t));b.appendChild(h("small",null,d));b.addEventListener("click",fn);return b}
+        async function atualizar(){await status(topo,atualizar);await resumo(res)}
+        acoes.appendChild(acao(FSA?"Mapear pasta…":"Escolher pasta…","Lê todos os .zip da pasta","mini ok",async function(){
+          if(FSA){
+            try{var d=await window.showDirectoryPicker({id:"sigjr-pacotes",mode:"read"});pasta={h:d,nome:d.name};await dbGravar("pasta",pasta);atualizar()}
+            catch(e){if(!e||e.name!=="AbortError"){console.error(e);aviso("Não consegui abrir a pasta.")}}
+          }else{cb=function(fs){addAvulsos(fs);atualizar()};inDir.click()}
+        }));
+        acoes.appendChild(acao("Abrir pacote…","Escolha um ou mais .zip","mini",function(){cb=function(fs){addAvulsos(fs);atualizar()};inArq.click()}));
+        box.appendChild(topo);box.appendChild(acoes);box.appendChild(res);
+        rod.appendChild(btn("Fechar","mini",fechar));
+        atualizar();
+      });
+    }
+    async function tem(){
+      await carregar();
+      if(pasta&&!(await perm(pasta.h,"read",false)))return true; // pasta mapeada que só precisa de permissão: a aba precisa existir para liberar
+      return Object.keys(await montar()).length>0;
+    }
+    return {tem:tem,seletor:seletor,carregarEscolha:carregarEscolha,exportar:dialogoExportar,importar:dialogoImportar};
+  })();
   function abrirAdicionar(){
     var ov=byId("dlg"),box=h("div","dlg-box"),ant=document.activeElement;
     box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
@@ -6812,10 +7085,20 @@ const POINT_ANCHOR_TO_DIRECTION = {
     Object.keys(UFS).forEach(function(k){var op=h("option",null,UFS[k]+" ("+k+")");op.value=k;uf.appendChild(op)});
     l2.appendChild(uf);box.appendChild(l2);var sub=h("div");box.appendChild(sub);
     var lv=h("label",null,"Variação do mapa"),vs=h("select");lv.appendChild(vs);box.appendChild(lv);
+    var pacArea=h("div");pacArea.hidden=true;pacArea.style.marginBottom="12px";box.appendChild(pacArea);
+    // opção "Pacotes instalados": só entra no menu se houver algum pacote disponível
+    PAC.tem().then(function(t){
+      if(!t)return;
+      var og=h("optgroup");og.label="Offline";var op=h("option",null,"Pacotes instalados");op.value="pacotes";og.appendChild(op);sel.appendChild(og);
+    }).catch(function(){});
     var bt=h("div","dlg-bts"),cancel=h("button","mini","Cancelar"),ok=h("button","mini ok","Adicionar");
     bt.appendChild(cancel);bt.appendChild(ok);box.appendChild(bt);
     function subSel(){var r=sub.querySelector("input:checked");return r?r.value:""}
     function sync(){
+      if(sel.value==="pacotes"){
+        sub.innerHTML="";sub.style.marginBottom="0";l2.hidden=true;lv.hidden=true;pacArea.hidden=false;ok.textContent="Adicionar";PAC.seletor(pacArea);return;
+      }
+      pacArea.hidden=true;
       var o=OPCOES[sel.value].sub;sub.innerHTML="";sub.style.marginBottom=o?"12px":"0";
       (o||[]).forEach(function(x,i){
         var lb=h("label","rd"),r=h("input");r.type="radio";r.name="add-sub";r.value=x[0];r.checked=i===0;
@@ -6839,6 +7122,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     cancel.addEventListener("click",fechar);
     ok.addEventListener("click",async function(){
       var n=sel.value,t=subSel(),u=uf.value,arq,nome;
+      if(n==="pacotes"){fechar();aviso("Carregando malha...");await PAC.carregarEscolha();return}
       if(n==="arquivo"){fechar();byId("arq").click();return}
       if(OPCOES[n].fundo){fechar();definirFundo(vs.value);return}
       if(n==="brasil"){arq=t==="sem"?"BR_Pais_2025":"BR_UF_2025 (1)";nome=t==="sem"?"Brasil":"Brasil_Estados"}
@@ -7473,7 +7757,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
       d.appendChild(h("span",null,n));d.appendChild(triangulos(n,'"'+n+'"'));
       x.appendChild(d);tr.appendChild(x);
     });
-    tr.appendChild(h("th",null,""));
     th.appendChild(tr);t.appendChild(th);
     tabVis=[];
     for(var q=0;q<fs.length;q++){
@@ -7485,9 +7768,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
       r.dataset.i=k;
       var id=h("td","id",String(k+1));id.title="Clique para selecionar. Shift: intervalo. Ctrl: soma ou tira da seleção.";r.appendChild(id);
       campos.forEach(function(n){var td=h("td","cel",txt(p[n]));td.dataset.c=n;r.appendChild(td)});
-      var dl=h("td"),bx=h("button","del-x","✕");
-      bx.type="button";bx.dataset.acao="linha";bx.title="Excluir esta feição";
-      dl.appendChild(bx);r.appendChild(dl);
       tb.appendChild(r);mostradas++;
     }
     t.appendChild(tb);corpo.appendChild(t);
@@ -7555,12 +7835,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
     c.geojson.features.forEach(function(f){if(f.properties)sel.forEach(function(n){delete f.properties[n]})});
     atualizarFeicoes(c);
     aviso(sel.length===1?'Coluna "'+sel[0]+'" excluída.':sel.length+" colunas excluídas.");
-  }
-  function excluirLinha(c,i){
-    c.geojson.features.splice(i,1);
-    var ns=new Set();c.sel.forEach(function(j){if(j<i)ns.add(j);else if(j>i)ns.add(j-1)});c.sel=ns;
-    delete tabEd[c.id];
-    atualizarFeicoes(c);aviso("Feição excluída. Use Desfazer para voltar atrás.");
   }
   /* ---------- Altura da tabela ----------
      Arraste a barra do topo; Setas ↑/↓ (com a barra em foco) mudam de 24 em 24 px; duplo clique ou o botão ▾ retrai/expande;
@@ -7645,11 +7919,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
     var c=camadaAtiva();if(!c)return;
     var tri=e.target.closest("button[data-sort]");
     if(tri){definirOrdem(c,tri.hasAttribute("data-c")?tri.dataset.c:null,tri.dataset.sort==="asc"?1:-1);return}
-    var b=e.target.closest("button[data-acao]");
-    if(b){
-      if(b.dataset.acao==="linha")excluirLinha(c,+b.closest("tr").dataset.i);
-      return;
-    }
     var thc=e.target.closest("th");
     if(thc){
       if(thc.dataset.ord)alternarOrdem(c,thc.dataset.c);
@@ -7676,9 +7945,284 @@ const POINT_ANCHOR_TO_DIRECTION = {
   });
   byId("t-desel").addEventListener("click",function(){byId("b-desselec").click()});
   byId("t-zoom").addEventListener("click",function(){var c=vetorial();if(c)aproximarSelecao(c)});
+  byId("t-expsel").addEventListener("click",function(){exportarSelecaoTodas()}); // a mesma função do botão "Exportar seleção" da barra de cima
   byId("t-campo").addEventListener("click",adicionarCampo);
   byId("t-delcol").addEventListener("click",excluirColunas);
   byId("t-del").addEventListener("click",function(){byId("b-remover").click()});
+
+  /* ---------- Exportar e importar a tabela de atributos ----------
+     Exportar: CSV (separador ";", UTF-8 com BOM, abre direto no Excel), Excel (.xlsx) ou JSON; todas as feições ou só as selecionadas.
+     Importar: lê CSV, Excel ou JSON e liga cada linha a uma feição por uma coluna-chave; atualiza as colunas que já existem
+     e cria as novas. A importação inteira vira uma única ação em Desfazer. */
+  function tabTodosCampos(c){ // todas as colunas (tabCampos olha só as 500 primeiras feições)
+    var o={},k,n,fs=c.geojson.features;
+    for(k=0;k<fs.length;k++){var p=fs[k].properties;if(p)for(n in p)o[n]=1}
+    return Object.keys(o);
+  }
+  // Diálogo genérico no mesmo estilo dos outros. montar(corpo,msg) desenha o conteúdo e devolve coletar():
+  // coletar() devolve o resultado (fecha o diálogo) ou null (continua aberto, depois de chamar msg("erro")).
+  function dlgTab(titulo,okTxt,montar){
+    return new Promise(function(res){
+      var ov=byId("dlg"),box=h("div","dlg-box"),ant=document.activeElement;
+      box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+      box.style.maxHeight="92vh";box.style.overflow="auto";
+      box.appendChild(h("h2",null,titulo));
+      var corpo=h("div"),erro=h("p","dlg-erro");erro.hidden=true;erro.setAttribute("role","alert");
+      box.appendChild(corpo);box.appendChild(erro);
+      var coletar=montar(corpo,function(m){erro.textContent=m||"";erro.hidden=!m});
+      var bt=h("div","dlg-bts"),cancel=h("button","mini","Cancelar"),ok=h("button","mini ok",okTxt);
+      cancel.type="button";ok.type="button";
+      bt.appendChild(cancel);bt.appendChild(ok);box.appendChild(bt);
+      ov.innerHTML="";ov.appendChild(box);ov.hidden=false;
+      function fechar(v){
+        ov.hidden=true;ov.innerHTML="";
+        document.removeEventListener("keydown",tecla,true);
+        if(ant&&ant.focus){try{ant.focus()}catch(x){}}
+        res(v);
+      }
+      function tecla(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fechar(null)}}
+      cancel.addEventListener("click",function(){fechar(null)});
+      ok.addEventListener("click",function(){var v=coletar();if(v)fechar(v)});
+      ov.onclick=function(e){if(e.target===ov)fechar(null)};
+      document.addEventListener("keydown",tecla,true);
+      var p=box.querySelector("input:not(:disabled),select");(p||ok).focus();
+    });
+  }
+  function tabRotulo(t){var l=h("label",null,t);l.style.fontWeight="700";return l}
+  function tabRadios(corpo,titulo,nome,ops,val){
+    corpo.appendChild(tabRotulo(titulo));
+    ops.forEach(function(o){
+      var l=h("label","rd"),r=h("input");
+      r.type="radio";r.name=nome;r.value=o.v;r.disabled=!!o.off;r.checked=(o.v===val&&!o.off);
+      l.appendChild(r);l.appendChild(h("span",null,o.t));corpo.appendChild(l);
+    });
+    return function(){var r=corpo.querySelector('input[name="'+nome+'"]:checked');return r?r.value:null};
+  }
+
+  /* ---- Exportar ---- */
+  function tabCsvCel(v){
+    if(v==null)return "";
+    var s=String(v);
+    return /[";\r\n]/.test(s)||/^\s|\s$/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+  }
+  async function exportarTabela(c){
+    c=c||camadaAtiva();
+    if(!c||c.isRaster){aviso("Selecione uma camada vetorial primeiro.");return}
+    var fs=c.geojson.features;
+    if(!fs.length){aviso("A camada não tem feições para exportar.");return}
+    var campos=tabTodosCampos(c),temFid=campos.indexOf("FID")>-1,nsel=c.sel.size;
+    var o=await dlgTab("Exportar tabela de atributos","Exportar",function(corpo){
+      corpo.appendChild(h("p",null,'Camada "'+c.name+'": '+fs.length+" feição(ões) e "+campos.length+" coluna(s)."));
+      var fmt=tabRadios(corpo,"Formato","tx-fmt",[
+        {v:"csv",t:"CSV (.csv) — abre no Excel e no QGIS"},
+        {v:"xlsx",t:"Excel (.xlsx)"},
+        {v:"json",t:"JSON (.json)"}],"csv");
+      var que=tabRadios(corpo,"Feições","tx-que",[
+        {v:"todas",t:"Todas as feições ("+fs.length+")"},
+        {v:"sel",t:"Só as selecionadas ("+nsel+")",off:!nsel}],"todas");
+      var l=h("label","rd"),cb=h("input");
+      cb.type="checkbox";cb.checked=!temFid;cb.disabled=temFid;l.style.marginTop="10px";
+      l.appendChild(cb);
+      l.appendChild(h("span",null,temFid?"Coluna FID (a camada já tem uma)":"Incluir a coluna FID (nº da feição na tabela). Serve de chave para importar de volta."));
+      corpo.appendChild(l);
+      return function(){return{fmt:fmt(),sel:que()==="sel",fid:cb.checked&&!temFid}};
+    });
+    if(!o)return;
+    try{
+      var idx=[],i;
+      for(i=0;i<fs.length;i++){if(o.sel&&!c.sel.has(i))continue;idx.push(i)}
+      var cols=(o.fid?["FID"]:[]).concat(campos);
+      if(!cols.length){aviso("A camada não tem colunas para exportar.");return}
+      var base=nomeArquivo(c.name+(o.sel?"_selecionadas":"")+"_tabela"),blob,ext;
+      function val(i,n){
+        if(n==="FID"&&o.fid)return i+1;
+        var v=(fs[i].properties||{})[n];
+        return v===undefined?null:v;
+      }
+      if(o.fmt==="json"){
+        blob=new Blob([JSON.stringify(idx.map(function(i){var r={};cols.forEach(function(n){r[n]=val(i,n)});return r}),null,2)],{type:"application/json"});
+        ext=".json";
+      }else{
+        var txtV=function(v){return v!=null&&typeof v==="object"?JSON.stringify(v):v}; // objetos viram texto (JSON)
+        var linhas=[cols].concat(idx.map(function(i){return cols.map(function(n){return txtV(val(i,n))})}));
+        if(o.fmt==="xlsx"){
+          if(typeof XLSX==="undefined"){aviso("A biblioteca de Excel não carregou — verifique sua conexão. (CSV e JSON funcionam sem ela.)",6000);return}
+          var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(linhas);
+          XLSX.utils.book_append_sheet(wb,ws,(c.name.replace(/[\[\]:*?\/\\]/g,"_").slice(0,31))||"Tabela");
+          blob=new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+          ext=".xlsx";
+        }else{
+          blob=new Blob(["\uFEFF"+linhas.map(function(r){return r.map(tabCsvCel).join(";")}).join("\r\n")],{type:"text/csv;charset=utf-8"});
+          ext=".csv";
+        }
+      }
+      baixarBlob(blob,base+ext);
+      aviso('Tabela de "'+c.name+'" exportada ('+ext.slice(1).toUpperCase()+"): "+idx.length+" feição(ões), "+cols.length+" coluna(s).");
+    }catch(err){console.error(err);aviso("Erro ao exportar a tabela: "+err.message,6000)}
+  }
+
+  /* ---- Importar ---- */
+  // Chave de comparação: espaços e maiúsculas/minúsculas não contam; "7", "07" e 7.0 são a mesma chave (o Excel tira zeros à esquerda).
+  function chaveTab(v){
+    if(v==null)return null;
+    var s=typeof v==="object"?JSON.stringify(v):String(v).trim();
+    if(s==="")return null;
+    if(s.length<=15&&/^[-+]?\d+(\.\d+)?$/.test(s))return "n"+Number(s);
+    return "s"+s.toLowerCase();
+  }
+  // lk: "#" (nº da feição) ou "f"+nome do campo. Devolve os pares [feição, linha do arquivo] que casam.
+  function tabCasar(c,lk,fl,j){
+    var fs=c.geojson.features,arq=new Map(),dupArq=0,alvos=[],usadas=new Set(),i;
+    fl.regs.forEach(function(r,n){var ch=chaveTab(r[j]);if(ch==null)return;if(arq.has(ch))dupArq++;arq.set(ch,n)}); // chave repetida no arquivo: vale a última linha
+    for(i=0;i<fs.length;i++){
+      var ch=chaveTab(lk==="#"?i+1:(fs[i].properties||{})[lk.slice(1)]);
+      if(ch!=null&&arq.has(ch)){alvos.push([i,arq.get(ch)]);usadas.add(ch)}
+    }
+    return{alvos:alvos,usadas:usadas.size,dupArq:dupArq,total:arq.size};
+  }
+  // Sugere o par de chaves que mais linhas casa: colunas com o mesmo nome nos dois lados, ou "FID" do arquivo com o nº da feição.
+  function tabSugerir(c,fl){
+    var campos=tabTodosCampos(c),nn=fl.cabs.map(tabNorm),melhor=null;
+    function testa(lk,j){var r=tabCasar(c,lk,fl,j);if(r.usadas>0&&(!melhor||r.usadas>melhor.n))melhor={lk:lk,j:j,n:r.usadas}}
+    campos.forEach(function(n){var j=nn.indexOf(tabNorm(n));if(j>-1)testa("f"+n,j)});
+    var jf=nn.indexOf("fid");if(jf>-1)testa("#",jf);
+    return melhor;
+  }
+  // Arquivo -> lista de tabelas [{nome, cabs, regs}] (uma por aba no Excel).
+  async function tabLerArquivo(f){
+    var buf=await f.arrayBuffer(),nm=f.name,fl=[],tb;
+    if(/\.(xlsx|xls|xlsm|ods)$/i.test(nm)){
+      if(typeof XLSX==="undefined")throw new Error("A biblioteca de Excel não carregou — verifique sua conexão. (CSV e JSON funcionam sem ela.)");
+      var wb=XLSX.read(buf,{type:"array",cellDates:true});
+      wb.SheetNames.forEach(function(s){
+        var ls=XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:true,defval:null,blankrows:false}).map(function(r){return r.map(tabCelula)});
+        tb=tabMontar(ls);
+        if(tb&&tb.cabs.length&&tb.regs.length)fl.push({nome:s,cabs:tb.cabs,regs:tb.regs});
+      });
+    }else if(/\.(json|geojson)$/i.test(nm)){
+      var d=JSON.parse(tabDecodificar(buf).replace(/^\uFEFF/,""));
+      if(d&&!Array.isArray(d)){
+        if(d.type==="FeatureCollection"&&Array.isArray(d.features))d=d.features;
+        else{var ka=Object.keys(d).filter(function(n){return Array.isArray(d[n])})[0];d=ka?d[ka]:null}
+      }
+      if(!Array.isArray(d))throw new Error("o JSON precisa ser uma lista de registros (ou um GeoJSON).");
+      var recs=d.map(function(r){return r&&r.type==="Feature"?r.properties:r}).filter(function(r){return r&&typeof r==="object"&&!Array.isArray(r)});
+      var cabs=[],vistos={};
+      recs.forEach(function(r){Object.keys(r).forEach(function(n){if(!vistos[n]){vistos[n]=1;cabs.push(n)}})});
+      if(cabs.length&&recs.length)fl.push({nome:null,cabs:cabs,regs:recs.map(function(r){return cabs.map(function(n){return r[n]===undefined?null:r[n]})})});
+    }else{
+      tb=tabMontar(csvLer(tabDecodificar(buf)));
+      if(tb&&tb.cabs.length&&tb.regs.length)fl.push({nome:null,cabs:tb.cabs,regs:tb.regs});
+    }
+    return fl;
+  }
+  function importarTabela(c){
+    c=c||camadaAtiva();
+    if(!c||c.isRaster){aviso("Selecione uma camada vetorial primeiro.");return}
+    if(!c.geojson.features.length){aviso("A camada não tem feições para receber os dados.");return}
+    var inp=document.createElement("input");
+    inp.type="file";inp.accept=".csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,.json,.geojson";inp.hidden=true;
+    document.body.appendChild(inp);
+    inp.addEventListener("change",function(){var f=inp.files&&inp.files[0];inp.remove();if(f)importarTabelaArquivo(c,f)});
+    inp.addEventListener("cancel",function(){inp.remove()});
+    inp.click();
+  }
+  async function importarTabelaArquivo(c,f){
+    try{
+      var folhas=await tabLerArquivo(f);
+      if(!folhas.length){aviso('Não encontrei uma tabela com cabeçalho e linhas em "'+f.name+'".',6000);return}
+      var campos=tabTodosCampos(c);
+      var o=await dlgTab("Importar tabela de atributos","Importar",function(corpo,msg){
+        var fl=folhas[0],marc={},checks=[],sF=null;
+        corpo.appendChild(h("p",null,'Arquivo "'+f.name+'". Cada linha é ligada a uma feição de "'+c.name+'" pela coluna-chave. As colunas escolhidas atualizam as que já existem e criam as novas.'));
+        if(folhas.length>1){
+          corpo.appendChild(tabRotulo("Aba do arquivo"));
+          sF=h("select");
+          folhas.forEach(function(x,i){var op=h("option",null,x.nome+" ("+x.regs.length+" linha(s))");op.value=String(i);sF.appendChild(op)});
+          corpo.appendChild(sF);
+        }
+        corpo.appendChild(tabRotulo("Coluna-chave na camada"));
+        var sL=h("select"),op0=h("option",null,"# (número da feição na tabela)");
+        op0.value="#";sL.appendChild(op0);
+        campos.forEach(function(n){var op=h("option",null,n);op.value="f"+n;sL.appendChild(op)});
+        corpo.appendChild(sL);
+        corpo.appendChild(tabRotulo("Coluna-chave no arquivo"));
+        var sA=h("select");corpo.appendChild(sA);
+        var prev=h("p");prev.style.fontSize="14px";corpo.appendChild(prev);
+        corpo.appendChild(tabRotulo("Colunas do arquivo a importar"));
+        var lst=h("div","dlg-lista");corpo.appendChild(lst);
+        var lg=h("label","rd"),ig=h("input");
+        ig.type="checkbox";ig.checked=true;
+        lg.appendChild(ig);lg.appendChild(h("span",null,"Ignorar células vazias do arquivo (não apagam valores que já existem)"));
+        corpo.appendChild(lg);
+        function preencheA(j){
+          sA.innerHTML="";
+          fl.cabs.forEach(function(n,k){var op=h("option",null,n);op.value=String(k);sA.appendChild(op)});
+          sA.value=String(j);
+        }
+        function atualizaPrev(){
+          var r=tabCasar(c,sL.value,fl,+sA.value);
+          prev.textContent=r.usadas+" de "+fl.regs.length+" linha(s) do arquivo casam com "+r.alvos.length+" feição(ões) da camada."+(r.dupArq?" Há "+r.dupArq+" chave(s) repetida(s) no arquivo (vale a última linha).":"");
+        }
+        function preencheLista(){
+          lst.innerHTML="";checks=[];
+          var jk=+sA.value,lt=h("label","rd todas"),tc=h("input");
+          tc.type="checkbox";lt.appendChild(tc);lt.appendChild(h("span",null,"Selecionar todas"));lst.appendChild(lt);
+          function sync(){var n=checks.filter(function(x){return x.checked}).length;tc.checked=n===checks.length&&n>0;tc.indeterminate=n>0&&n<checks.length}
+          fl.cabs.forEach(function(n,j){
+            if(j===jk)return;
+            var l=h("label","rd"),cb=h("input");
+            cb.type="checkbox";cb.value=String(j);cb.checked=marc[n]!==false;
+            l.appendChild(cb);l.appendChild(h("span",null,n+(campos.indexOf(n)>-1?" — atualiza":" — nova")));
+            lst.appendChild(l);checks.push(cb);
+            cb.addEventListener("change",function(){marc[n]=cb.checked;sync()});
+          });
+          tc.addEventListener("change",function(){checks.forEach(function(cb){cb.checked=tc.checked;marc[fl.cabs[+cb.value]]=tc.checked})});
+          sync();
+        }
+        function inicia(){
+          var s=tabSugerir(c,fl);
+          sL.value=s?s.lk:(campos.length?"f"+campos[0]:"#");
+          preencheA(s?s.j:0);preencheLista();atualizaPrev();msg("");
+        }
+        if(sF)sF.addEventListener("change",function(){fl=folhas[+sF.value];inicia()});
+        sL.addEventListener("change",function(){atualizaPrev();msg("")});
+        sA.addEventListener("change",function(){preencheLista();atualizaPrev();msg("")});
+        inicia();
+        return function(){
+          var cols=checks.filter(function(x){return x.checked}).map(function(x){return +x.value});
+          if(!cols.length){msg("Marque pelo menos uma coluna para importar.");return null}
+          var r=tabCasar(c,sL.value,fl,+sA.value);
+          if(!r.alvos.length){msg("Nenhuma linha do arquivo casa com as feições por essas colunas-chave. Escolha outras colunas.");return null}
+          return{fl:fl,cols:cols,ign:ig.checked,r:r};
+        };
+      });
+      if(!o)return;
+      var fl=o.fl,r=o.r,fs=c.geojson.features,ed=edSet(c),mud=0;
+      var nomes=o.cols.map(function(j){return fl.cabs[j]});
+      var novos=nomes.filter(function(n){return campos.indexOf(n)<0});
+      if(novos.length)fs.forEach(function(ft){var p=ft.properties||(ft.properties={});novos.forEach(function(n){if(!(n in p))p[n]=null})});
+      r.alvos.forEach(function(a){
+        var p=fs[a[0]].properties||(fs[a[0]].properties={}),lin=fl.regs[a[1]],mudou=false;
+        o.cols.forEach(function(j,k){
+          var v=lin[j];if(v===undefined)v=null;
+          if(o.ign&&(v==null||(typeof v==="string"&&v.trim()===""))){return}
+          if(txt(p[nomes[k]])===txt(v))return;
+          p[nomes[k]]=v;mudou=true;
+        });
+        if(mudou){mud++;ed.add(a[0])}
+      });
+      if(!mud&&!novos.length){aviso("Nada mudou: os valores do arquivo já são iguais aos da camada.",5000);return}
+      atualizarFeicoes(c);
+      var extra=[],semF=r.total-r.usadas,semL=fs.length-r.alvos.length;
+      if(novos.length)extra.push(novos.length+(novos.length===1?" coluna nova":" colunas novas"));
+      if(semF)extra.push(semF+" linha(s) do arquivo sem feição correspondente");
+      if(semL)extra.push(semL+" feição(ões) sem linha no arquivo (ficaram como estavam)");
+      aviso("Tabela importada em \""+c.name+"\": "+mud+" feição(ões) atualizada(s)."+(extra.length?" "+extra.join("; ")+".":"")+" Use Desfazer para voltar atrás.",extra.length?10000:5000);
+    }catch(err){console.error(err);aviso('Erro ao importar "'+f.name+'": '+err.message,6000)}
+  }
+  byId("t-exp").addEventListener("click",function(){var c=vetorial();if(c)exportarTabela(c)});
+  byId("t-imp").addEventListener("click",function(){var c=vetorial();if(c)importarTabela(c)});
 
   /* ---------- Calculadora de campo: cria ou atualiza um campo a partir de uma expressão (estilo QGIS) ----------
      Campos vão entre aspas duplas ("campo"), textos entre aspas simples ('texto'). */
@@ -11237,7 +11781,7 @@ preparar();
 @media (pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}
   .mini,.calc-ops button{min-height:44px}
-  .caret,.lp-x,.r-del,#tab-corpo .del-x,.cam .ol,.grp .ol{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  .caret,.lp-x,.r-del,.cam .ol,.grp .ol{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
   .menu-ctx{max-height:calc(100dvh - 12px)}
   .dlg-box.calc{max-height:92dvh}
 }
@@ -11267,7 +11811,7 @@ function clicaEm(x,y,sh){var el=document.elementFromPoint(x,y);if(el)el.dispatch
 function ident(x,y){var b=document.getElementById("b-id");if(b){b.click();setTimeout(function(){clicaEm(x,y)},60)}}
 function ACOES(){return[B("t-zoom","Zoom na seleção"),B("b-desselec","Desselecionar tudo"),B("b-exp-sel","Exportar seleção (.zip)"),B("b-remover","Remover selecionadas"),B("b-tabela","Abrir tabela de atributos"),B("t-todas","Selecionar tudo"),B("t-inv","Inverter seleção")]}
 function menuMapa(){return[{t:"Selecionar vários",f:function(x,y){clicaEm(x,y);entra()}},{t:"Identificar feição",f:ident},B("t-zoom","Zoom na seleção"),B("b-desselec","Desselecionar tudo"),B("b-exp-sel","Exportar seleção (.zip)"),B("b-remover","Remover feição"),B("b-tabela","Abrir tabela de atributos")]}
-function menuTab(i){return[{t:"Selecionar vários",f:function(){var c=document.querySelector('#tab-corpo tr[data-i="'+i+'"] td.id');if(c)c.click();entra()}},B("t-zoom","Zoom na seleção"),B("t-todas","Selecionar tudo"),B("t-inv","Inverter seleção"),B("t-desel","Desselecionar"),B("t-del","Excluir selecionadas"),B("b-exp-sel","Exportar seleção (.zip)")]}
+function menuTab(i){return[{t:"Selecionar vários",f:function(){var c=document.querySelector('#tab-corpo tr[data-i="'+i+'"] td.id');if(c)c.click();entra()}},B("t-zoom","Zoom na seleção"),B("t-todas","Selecionar tudo"),B("t-inv","Inverter seleção"),B("t-desel","Desselecionar"),B("t-del","Excluir selecionadas"),B("b-exp-sel","Exportar seleção (.zip)"),B("t-exp","Exportar tabela…"),B("t-imp","Importar tabela…")]}
 function fechaMenu(){if(menu){menu.remove();menu=null}}
 function pos(x,y){var w=menu.offsetWidth,h=menu.offsetHeight;menu.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+"px";
   var t=y+16+h<innerHeight-8?y+16:y-h-16;menu.style.top=Math.max(8,t)+"px"}
