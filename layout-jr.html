@@ -2870,7 +2870,16 @@ function desenhaGuias(vx,hy,L,T,R,B){
   hy.forEach(function(y){add("smart-guide horizontal",null,y);[L,cx,R].forEach(function(x){add("smart-guide-point",x,y)})});
   vx.forEach(function(x){hy.forEach(function(y){add("smart-guide-point",x,y)})});
 }
-function pegar(e,it,modo,dir){
+/* guarda a geometria do item ao começar um arrasto; se o gesto for cancelado (ex.: o 2º dedo encostou = pinça), o item volta ao lugar */
+function snapItem(it){return{x:it.x,y:it.y,w:it.w,h:it.h,u1:it.u1,v1:it.v1,u2:it.u2,v2:it.v2,giro:it.giro}}
+function desfazArrasto(it,b,redesenha){
+  Object.keys(b).forEach(function(c){if(b[c]===undefined)delete it[c];else it[c]=b[c]});
+  pos(it);invalidarMapa(it);if(redesenha)desenhaConteudo(it);
+  if(it.t==="mapa"){renderGridOverlayForItem(it);syncPos(it)}
+  if(ehLinha(it)&&typeof linhaPosAlcas==="function")linhaPosAlcas(it);
+  estilo(it);atualizaEscalas();props();
+}
+function pegar(e,it,modo,dir){var bak=snapItem(it);
   if(it.locked)return;
   var ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
   if(e.shiftKey&&modo==="m"){e.preventDefault();e.stopPropagation();alternaMulti(it.id);return} /* Shift + clique: escolhe vários itens */
@@ -2928,7 +2937,7 @@ function pegar(e,it,modo,dir){
       if(vx2.length||hy2.length)desenhaGuias(uniq(vx2),uniq(hy2),it.x,it.y,it.x+it.w,it.y+it.h);else limpaGuias();
     }
     pos(it);invalidarMapa(it);if(modo==="r")desenhaConteudo(it);if(it.t==="mapa"){renderGridOverlayForItem(it);syncPos(it)}atualizaEscalas()}
-  function up(){el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);limpaGuias();agendar()}
+  function up(ev){el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);limpaGuias();if(ev&&ev.type==="pointercancel")desfazArrasto(it,bak,modo!=="m");agendar()}
   el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
 }
 /* =====================================================================
@@ -3012,7 +3021,7 @@ function desenhaLinha(it,c){
   linhaPosAlcas(it);
 }
 /* arrastar uma das bolinhas das pontas: muda o comprimento e a direção da linha */
-function pegarPonta(e,it,qual){
+function pegarPonta(e,it,qual){var bak=snapItem(it);
   if(it.locked)return;
   var ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
   e.preventDefault();e.stopPropagation();
@@ -3036,13 +3045,13 @@ function pegarPonta(e,it,qual){
     if(qual===1)linhaAjusta(it,px,py,fx,fy);else linhaAjusta(it,fx,fy,px,py);
     pos(it);desenhaConteudo(it);atualizaEscalas();
   }
-  function up(){el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);limpaGuias();agendar()}
+  function up(ev){el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);limpaGuias();if(ev&&ev.type==="pointercancel")desfazArrasto(it,bak,true);agendar()}
   el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
 }
 
 /* girar pela alça acima do item: o ponteiro define o ângulo ao redor do centro. Shift = de 15° em 15°.
    Itens comuns guardam o ângulo em it.giro; a linha gira as duas pontas em volta do seu ponto médio. */
-function pegarGiro(e,it){
+function pegarGiro(e,it){var bak=snapItem(it);
   if(it.locked)return;
   var ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
   e.preventDefault();e.stopPropagation();
@@ -3067,7 +3076,7 @@ function pegarGiro(e,it){
     it.giro=g;estilo(it);
     var sl=$("p-giro");if(sl){sl.value=g;if(sl.previousElementSibling)sl.previousElementSibling.textContent="Girar: "+g+"°"}
   }
-  function up(){el.classList.remove("girando");el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);agendar()}
+  function up(ev){el.classList.remove("girando");el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);if(ev&&ev.type==="pointercancel"){desfazArrasto(it,bak,linha);var sl=$("p-giro");if(sl){sl.value=it.giro||0;if(sl.previousElementSibling)sl.previousElementSibling.textContent="Girar: "+(it.giro||0)+"°"}}agendar()}
   el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
 }
 
@@ -6329,6 +6338,56 @@ if(window.ResizeObserver)new ResizeObserver(ajustar).observe($("palco"));
     }else iniciaGesto();
   }
   palco.addEventListener("pointerup",solta);palco.addEventListener("pointercancel",solta);
+  /* DOIS DEDOS = SÓ A VISTA. Com 2 (ou mais) dedos na área de trabalho nenhum objeto, alça, guia ou régua é arrastado, mesmo que um
+     dedo caia em cima de um texto, legenda, seta ou do próprio mapa: os dedos passam a conduzir a pinça (zoom + mover a folha).
+     Se o 1º dedo já tinha começado a arrastar um objeto, esse arrasto é cancelado e o objeto volta ao lugar.
+     Exceção: dentro de um mapa em modo "mexer" quem trata os dedos é o próprio mapa (Leaflet), como antes. */
+  var toq={},sessao=false,capt={},cancelando=false;
+  if(window.PointerEvent&&Element.prototype.setPointerCapture){ /* anota quem está segurando cada ponteiro, para poder cancelar o arrasto dele */
+    var spc=Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture=function(id){capt[id]=this;return spc.apply(this,arguments)};
+  }
+  function cancelaArrasto(id,alvo){
+    var h=capt[id];
+    if(!h||!h.isConnected||h===palco)h=(alvo&&alvo.isConnected&&alvo.closest&&alvo.closest(".it,.gd,.rg"))||null;
+    if(!h||h===palco)return; /* 1º dedo no fundo vazio: já é da pinça do palco, nada a cancelar */
+    cancelando=true;
+    try{h.dispatchEvent(new PointerEvent("pointercancel",{pointerId:id,pointerType:"touch",isPrimary:false,bubbles:true,composed:true}))}catch(x){}
+    cancelando=false;
+    try{h.releasePointerCapture(id)}catch(x){}
+  }
+  function entraPinca(){
+    var ids=Object.keys(toq);
+    ids.forEach(function(id){if(!ptr[id])cancelaArrasto(+id,toq[id].alvo)}); /* 1º: cancela arrastos de objeto em andamento */
+    ids.forEach(function(id){
+      if(!ptr[id])ptr[id]={x:toq[id].x,y:toq[id].y};
+      try{palco.setPointerCapture(+id)}catch(x){}
+    });
+    iniciaGesto();
+  }
+  window.addEventListener("pointerdown",function(e){
+    if(e.pointerType!=="touch")return;
+    if(e.isPrimary){toq={};sessao=false} /* 1º dedo de um toque novo: recomeça a contagem */
+    if(!palco.contains(e.target))return;
+    var n=Object.keys(toq).length,mex=!!(e.target.closest&&e.target.closest(".it.mapa.mexer"));
+    toq[e.pointerId]={x:e.clientX,y:e.clientY,alvo:e.target,mex:mex};
+    if(!sessao){
+      if(n===0)return; /* um dedo só: fluxo normal (mover objeto, mover folha, etc.) */
+      if(Object.keys(toq).some(function(i){return toq[i].mex}))return; /* editando dentro do mapa: é do mapa */
+      sessao=true;
+    }
+    e.stopImmediatePropagation();e.preventDefault(); /* o dedo extra não pega objeto nenhum */
+    entraPinca();
+  },true);
+  window.addEventListener("pointermove",function(e){
+    var t=e.pointerType==="touch"&&toq[e.pointerId];if(t){t.x=e.clientX;t.y=e.clientY}
+  },{capture:true,passive:true});
+  function fimToque(e){
+    if(e.pointerType!=="touch"||cancelando)return;
+    delete toq[e.pointerId];
+    if(!Object.keys(toq).length)sessao=false;
+  }
+  window.addEventListener("pointerup",fimToque,true);window.addEventListener("pointercancel",fimToque,true);
   palco.addEventListener("wheel",function(e){
     if(e.target.closest&&e.target.closest(".it.mapa.mexer"))return; /* mexendo dentro do mapa: a roda é do mapa */
     e.preventDefault();
@@ -8584,6 +8643,78 @@ document.addEventListener("pointerdown", function (e) {
   var l = document.createElement("link"); l.rel = p[0]; l.href = p[1]; document.head.appendChild(l);
 });
 traduzPassos(window.PASSOS_TUTORIAL_LAYOUT);
+})();
+</script>
+<style id="aviso-deslizar-css">
+/* Balão preto de aviso: dá para deslizar para o lado para dispensar, como uma notificação */
+#aviso-t{-webkit-user-select:none;user-select:none;touch-action:none;will-change:transform,opacity}
+</style>
+<script id="aviso-deslizar-js">
+/* Deslizar o balão preto de aviso para o lado (esquerda ou direita) o dispensa, como uma notificação pop-up.
+   Mesmo no celular, onde o balão não captura toques (para não engolir os pontos de medição e desenho), o gesto é
+   reconhecido pela posição do dedo: se ele começa sobre o balão e anda na horizontal, o balão acompanha o dedo, e o
+   que estiver embaixo (mapa/folha) não recebe esse arrasto. Um toque simples continua passando direto para baixo. */
+(function () {
+var el = document.getElementById("aviso-t"); if (!el) return;
+function visivel() { return el.classList.contains("on"); }
+function esconder() { el.classList.remove("on"); }
+var d = null, tok = 0, semClique = 0, emCancel = false, TRANS = "transform .18s ease-out,opacity .18s ease-out";
+function dentro(x, y) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; }
+function limpa() { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
+function sai(dir) {
+  var meu = ++tok;
+  el.style.transition = TRANS;
+  el.style.transform = "translateX(calc(-50% + " + (dir * Math.max(window.innerWidth * 0.6, 260)) + "px))";
+  el.style.opacity = "0";
+  setTimeout(function () { if (meu !== tok) return; esconder(); limpa(); }, 200);
+}
+function volta() {
+  var meu = ++tok;
+  el.style.transition = TRANS; el.style.transform = ""; el.style.opacity = "";
+  setTimeout(function () { if (meu === tok) el.style.transition = ""; }, 220);
+}
+function cancelaToque(e) { /* quem já tinha começado a tratar esse dedo (mover item, mover mapa…) é cancelado */
+  emCancel = true;
+  try { if (e.target && e.target.dispatchEvent) e.target.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, bubbles: true, composed: true })); } catch (x) {}
+  emCancel = false;
+}
+window.addEventListener("pointerdown", function (e) {
+  if (!e.isTrusted) return;
+  if (!e.isPrimary) { if (d && !d.eng) d = null; return; }   /* 2º dedo: é pinça, não é deslizar o balão */
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (!visivel() || !dentro(e.clientX, e.clientY)) { d = null; return; }
+  tok++; limpa();
+  d = { id: e.pointerId, x: e.clientX, dx: 0, eng: false, vx: 0, lx: e.clientX, lt: e.timeStamp, y: e.clientY };
+}, true);
+window.addEventListener("pointermove", function (e) {
+  if (!d || !e.isTrusted || e.pointerId !== d.id) return;
+  var dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.eng) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.eng = true; cancelaToque(e); if (!d) return; }
+    else { if (Math.abs(dy) > 14) d = null; return; }       /* gesto vertical: não é deslizar o balão */
+  }
+  var dt = e.timeStamp - d.lt; if (dt > 0) d.vx = 0.6 * d.vx + 0.4 * ((e.clientX - d.lx) / dt);
+  d.lx = e.clientX; d.lt = e.timeStamp; d.dx = dx;
+  el.style.transition = "none";
+  el.style.transform = "translateX(calc(-50% + " + dx + "px))";
+  el.style.opacity = String(Math.max(0.15, 1 - Math.abs(dx) / Math.max(el.offsetWidth, 120)));
+  e.stopImmediatePropagation();
+}, true);
+function bloqueia(e) { if (d && d.eng) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } }
+window.addEventListener("touchmove", bloqueia, { capture: true, passive: false });
+window.addEventListener("mousemove", bloqueia, true);
+function fim(e) {
+  if (emCancel || !d || !e.isTrusted || e.pointerId !== d.id) return;
+  var s = d; d = null;
+  if (!s.eng) return;
+  e.stopImmediatePropagation(); semClique = Date.now() + 400;
+  var w = Math.max(el.offsetWidth, 120);
+  if (Math.abs(s.dx) > Math.max(70, w * 0.3) || (Math.abs(s.vx) > 0.6 && Math.abs(s.dx) > 30)) sai(s.dx < 0 ? -1 : 1);
+  else volta();
+}
+window.addEventListener("pointerup", fim, true);
+window.addEventListener("pointercancel", fim, true);
+window.addEventListener("click", function (e) { if (Date.now() < semClique) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
 </script>
 </body>

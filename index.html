@@ -181,8 +181,8 @@ body.arrastando-corpo,body.arrastando-corpo *{cursor:grabbing!important;user-sel
 #aviso-t{z-index:5000;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--tinta);color:var(--papel);padding:10px 16px;border-radius:8px;font-size:15px;max-width:90vw}
 #map{position:absolute;inset:0;background:var(--bg-campo)}
 #vazio-mapa{position:absolute;z-index:500;pointer-events:none;text-align:center;padding:0 20px}
-#res-regua{position:absolute;top:10px;right:10px;z-index:900;background:var(--bg-campo);border:2px solid var(--linha);border-radius:8px;padding:6px 10px;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.15);display:none}
-#res-regua.show{display:block}
+#res-medir{position:absolute;top:10px;right:10px;z-index:900;background:var(--bg-campo);border:2px solid var(--linha);border-radius:8px;padding:6px 10px;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.15);display:none}
+#res-medir.show{display:block}
 #tab-attr{position:absolute;left:0;right:0;bottom:0;height:42%;z-index:1200;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;background:var(--card);border-top:2px solid var(--linha);box-shadow:0 -4px 14px rgba(0,0,0,.18);text-align:left}
 #tab-attr[hidden]{display:none}
 /* projeção do mapa: botão no canto do mapa, coordenadas do cursor e lista de projeções */
@@ -1674,7 +1674,7 @@ html[data-tema="escuro"] .leaflet-bar a:hover{background-color:var(--bg-hover)}
 html[data-tema="escuro"] .leaflet-control-attribution{background:rgba(30,36,35,.85)!important;color:var(--tinta-2)}
 html[data-tema="escuro"] .leaflet-control-attribution a{color:var(--agua)}
 
-/* ================= SigJr: temas, olho, régua/formas, tela inicial ================= */
+/* ================= SigJr: temas, olho, medição/formas, tela inicial ================= */
 :root{--gj-amber:#fff8dc;--gj-red:#fbeae8}
 html[data-tema="escuro"]{--gj-amber:rgba(224,170,40,.22);--gj-red:rgba(224,80,60,.2)}
 html[data-tema="oceano"]{color-scheme:dark;--agua:#3aa9ff;--agua-claro:#173556;--mar:#10304f;--sol:#ffc857;--papel:#0d1722;--card:#13243a;--tinta:#e4eef9;--tinta-2:#93a9c2;--linha:#25405f;--bg-campo:#1a2f4a;--bg-suave:#162a43;--bg-hover:#234266;--borda:#3a587c;--borda-2:#4c6d94;--gj-amber:rgba(255,200,87,.2);--gj-red:rgba(255,99,99,.2);--mb-bg:#13243a;--mb-borda:#25405f;--mb-hover:#234266;--mb-drop:#13243a;--mb-drop-borda:#3a587c;--mb-drop-hover:#234266;--mb-off:#4c6d94;--mb-sep:#25405f}
@@ -1744,33 +1744,33 @@ html[data-tema] .lp-kv-table td{border-bottom:1px solid var(--borda)}
 .cam .ol,.grp .ol{border-radius:6px;padding:3px}
 .cam .ol:hover,.grp .ol:hover{background:var(--agua-claro)}
 
-/* cor da régua: acompanha o destaque (--agua) do tema escolhido; para fixar outra cor num tema, é só redefinir --regua nele */
-:root{--regua:var(--agua);--regua-texto:#fff}
-html[data-tema]{--regua-texto:var(--papel)}
-/* desenho e régua: vértices maiores (cor original) */
+/* cor da medição: acompanha o destaque (--agua) do tema escolhido; para fixar outra cor num tema, é só redefinir --medir nele */
+:root{--medir:var(--agua);--medir-texto:#fff}
+html[data-tema]{--medir-texto:var(--papel)}
+/* desenho e medição: vértices maiores (cor original) */
 .gj-vertex{background:#fff;border:3px solid #e6194b;border-radius:50%;box-shadow:0 0 0 4px rgba(230,25,75,.25);cursor:pointer;transition:transform .1s}
 .gj-vertex:hover{transform:scale(1.35);background:#e6194b}
 .leaflet-draw-tooltip{background:rgba(25,25,25,.92);border:0;border-radius:6px;color:#fff;font-size:13px;padding:6px 10px}
 .leaflet-draw-tooltip:before{border-right-color:rgba(25,25,25,.92)}
-.gj-seg-tip{background:#fff;border:2px solid var(--regua);border-radius:10px;color:#222;font:700 12px/1 "Atkinson Hyperlegible",system-ui,sans-serif;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.gj-seg-tip{background:#fff;border:2px solid var(--medir);border-radius:10px;color:#222;font:700 12px/1 "Atkinson Hyperlegible",system-ui,sans-serif;padding:3px 7px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .gj-seg-tip:before{display:none}
-#res-regua{min-width:210px;padding:10px 14px 11px;border:0;border-left:5px solid var(--regua);border-radius:10px;background:var(--bg-campo);color:var(--tinta);box-shadow:0 4px 14px rgba(0,0,0,.28);font-size:15px}
-#res-regua .rr-cab{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--regua);margin-bottom:6px}
-#res-regua .rr-x{border:0;background:none;color:var(--tinta-2);cursor:pointer;font-size:17px;line-height:1;padding:0 0 0 12px}
-#res-regua .rr-x:hover{color:var(--tinta)}
-#res-regua .rr-lin{display:flex;justify-content:space-between;gap:18px;padding:1px 0}
-#res-regua .rr-lin b{font-variant-numeric:tabular-nums}
-#res-regua{max-width:min(340px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto}
-#res-regua .rr-modos{display:flex;gap:4px;margin:0 0 8px}
-#res-regua .rr-modos button{flex:1;border:2px solid var(--linha);border-radius:6px;background:var(--bg-campo);color:var(--tinta);font:inherit;font-size:13px;font-weight:700;padding:3px 8px;cursor:pointer}
-#res-regua .rr-modos button.on{background:var(--regua);border-color:var(--regua);color:var(--regua-texto)}
-#res-regua .rr-dica{font-size:13px;line-height:1.35;color:var(--tinta-2);max-width:270px}
-#res-regua .rr-sub{font-size:13px;color:var(--tinta-2);margin:0 0 5px;word-break:break-word}
-#res-regua .rr-sub b{color:var(--tinta)}
-#res-regua .rr-lin.sec{font-size:13px;color:var(--tinta-2)}
-#res-regua .rr-lin.sec b{font-weight:600;color:var(--tinta)}
-#res-regua .rr-lin:not(.sec)+.rr-lin.sec{margin-top:5px;padding-top:5px;border-top:1px solid var(--linha)}
-#res-regua .rr-nota{font-size:12px;line-height:1.3;color:var(--tinta-2);margin-top:7px;max-width:270px}
+#res-medir{min-width:210px;padding:10px 14px 11px;border:0;border-left:5px solid var(--medir);border-radius:10px;background:var(--bg-campo);color:var(--tinta);box-shadow:0 4px 14px rgba(0,0,0,.28);font-size:15px}
+#res-medir .rr-cab{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:var(--medir);margin-bottom:6px}
+#res-medir .rr-x{border:0;background:none;color:var(--tinta-2);cursor:pointer;font-size:17px;line-height:1;padding:0 0 0 12px}
+#res-medir .rr-x:hover{color:var(--tinta)}
+#res-medir .rr-lin{display:flex;justify-content:space-between;gap:18px;padding:1px 0}
+#res-medir .rr-lin b{font-variant-numeric:tabular-nums}
+#res-medir{max-width:min(340px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto}
+#res-medir .rr-modos{display:flex;gap:4px;margin:0 0 8px}
+#res-medir .rr-modos button{flex:1;border:2px solid var(--linha);border-radius:6px;background:var(--bg-campo);color:var(--tinta);font:inherit;font-size:13px;font-weight:700;padding:3px 8px;cursor:pointer}
+#res-medir .rr-modos button.on{background:var(--medir);border-color:var(--medir);color:var(--medir-texto)}
+#res-medir .rr-dica{font-size:13px;line-height:1.35;color:var(--tinta-2);max-width:270px}
+#res-medir .rr-sub{font-size:13px;color:var(--tinta-2);margin:0 0 5px;word-break:break-word}
+#res-medir .rr-sub b{color:var(--tinta)}
+#res-medir .rr-lin.sec{font-size:13px;color:var(--tinta-2)}
+#res-medir .rr-lin.sec b{font-weight:600;color:var(--tinta)}
+#res-medir .rr-lin:not(.sec)+.rr-lin.sec{margin-top:5px;padding-top:5px;border-top:1px solid var(--linha)}
+#res-medir .rr-nota{font-size:12px;line-height:1.3;color:var(--tinta-2);margin-top:7px;max-width:270px}
 </style>
 <style id="img-fill-css">
 /* ---- Preenchimento com imagem: bloco do painel e editor de posição ---- */
@@ -1849,7 +1849,7 @@ window.TQ = (function () {
   <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-4"/></symbol>
   <symbol id="i-refazer" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11H10a5 5 0 000 10h4"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></symbol>
-  <symbol id="i-regua" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v3M10 8v4M14 8v3M18 8v4"/></symbol>
+  <symbol id="i-medir" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v3M10 8v4M14 8v3M18 8v4"/></symbol>
   <symbol id="i-ajuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2.9-1.2 1.8"/><path d="M12 17.2v.01"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><path d="M3 2l12 6-5 2-2 5z"/><circle cx="17" cy="17" r="5.5"/><path d="M17 14.9v.01M17 17.2v2.4"/></symbol>
   <symbol id="i-selec" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></symbol>
@@ -1929,8 +1929,8 @@ window.TQ = (function () {
       <button class="b" id="b-refazer" disabled title="Refazer (Ctrl+Y)"><svg><use href="#i-refazer"/></svg>Refazer</button>
     </div>
     <div class="grupo">
-      <button class="b" id="b-regua" disabled title="Medir distâncias e feições"><svg><use href="#i-regua"/></svg>Régua</button>
       <button class="b" id="b-tabela" title="Tabela de atributos da camada ativa"><svg><use href="#i-tabela"/></svg>Tabela de atributos</button>
+      <button class="b" id="b-medir" disabled title="Medir distâncias e feições"><svg><use href="#i-medir"/></svg>Medir</button>
       <button class="b" id="b-calc" title="Calculadora de campo: cria ou atualiza um campo com uma expressão"><svg><use href="#i-calc"/></svg>Calcular</button>
       <button class="b" id="b-proj" aria-pressed="false" title="Projeções: mostrar ou esconder as opções de projeção do mapa"><svg><use href="#i-globo"/></svg>Projeções</button>
     </div>
@@ -1956,7 +1956,7 @@ window.TQ = (function () {
     <div class="tela">
       <div id="map"></div>
       <p class="vazio" id="vazio-mapa">O mapa está vazio. Adicione uma camada para começar.</p>
-      <div id="res-regua" role="status"></div>
+      <div id="res-medir" role="status"></div>
       <div id="proj-chip" hidden>
         <button type="button" id="proj-btn" aria-haspopup="listbox" aria-expanded="false" title="Projeção do mapa"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg><span id="proj-nome">Web Mercator</span><span class="cr" aria-hidden="true"></span></button>
       </div>
@@ -2380,7 +2380,7 @@ window.TQ = (function () {
     if(g.type==="GeometryCollection")return g.geometries.reduce(function(t,x){return t+geodLinhas(x)},0);
     return 0;
   }
-  // Distância geodésica entre dois L.LatLng (a régua cai de volta para o cálculo esférico se a biblioteca não carregou)
+  // Distância geodésica entre dois L.LatLng (a medição cai de volta para o cálculo esférico se a biblioteca não carregou)
   function geodDist(a,b){var g=geod();return g?g.Inverse(a.lat,a.lng,b.lat,b.lng).s12:map.distance(a,b)}
 
   /* ---------- Persistência: dados no IndexedDB, lista de mapas (com miniatura) no localStorage ---------- */
@@ -2596,7 +2596,7 @@ function excluirMapa(id){
   function byId(i){return document.getElementById(i)}
   var mapEl=byId("map"),map=null,camadas=[],ativaId=null,proxId=1;
   var modoZoom=null,modoSel=false,medindo=null;
-  /* Duplo clique dá zoom no Leaflet. Com "Selecionar feição" ou "Identificar feição" ativas isso atrapalha (cada clique já faz uma ação), então desliga só enquanto uma delas estiver ligada. A régua cuida do próprio duplo clique. */
+  /* Duplo clique dá zoom no Leaflet. Com "Selecionar feição" ou "Identificar feição" ativas isso atrapalha (cada clique já faz uma ação), então desliga só enquanto uma delas estiver ligada. A medição cuida do próprio duplo clique. */
   function sincronizaDblZoom(){if(!map||!map.doubleClickZoom||medindo)return;if(modoSel||modoId)map.doubleClickZoom.disable();else map.doubleClickZoom.enable()}
   var hist={pilha:[],i:-1,max:5,E:null},restaurando=false;
   var CORES=["#e6194b","#3cb44b","#4363d8","#f58231","#911eb4","#42d4f4","#f032e6","#bfef45","#469990","#9a6324"];
@@ -2885,15 +2885,15 @@ function excluirMapa(id){
         if(!modoZoom)return;
         map.setZoomAround(e.latlng,map.getZoom()+(modoZoom==="in"?1:-1));
       });
-      // Régua: ao terminar a linha (duplo clique), calcula a distância.
+      // Medir: ao terminar a linha (duplo clique), calcula a distância.
       if(L.Draw)map.on(L.Draw.Event.CREATED,function(e){
         if(desenho&&desenho.h&&!medindo){concluirDesenho(e);return}
         if(!medindo)return;
         var coords=e.layer.getLatLngs().map(function(p){return[p.lng,p.lat]});
         var km=geodLinha(coords)/1000;
-        var r=byId("res-regua");r.classList.add("show");
+        var r=byId("res-medir");r.classList.add("show");
         r.innerHTML="<strong>Distância medida:</strong> "+(km<1?(km*1000).toFixed(1)+" m":km.toFixed(3)+" km");
-        pararRegua();
+        pararMedir();
       });
       if(hist.i<0)empilhar(true);
     }
@@ -5585,7 +5585,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function pararId(){modoId=false;var bi=byId("b-id");if(bi){bi.classList.remove("active");bi.setAttribute("aria-pressed","false")}mapEl.classList.remove("select-feature-cursor");sincronizaDblZoom()}
   function iniciarId(){
     if(!camadas.length){aviso("Adicione uma camada para identificar feições.");return}
-    pararRegua();pararZoom();pararSel();modoId=true;var bi=byId("b-id");bi.classList.add("active");bi.setAttribute("aria-pressed","true");mapEl.classList.add("select-feature-cursor");sincronizaDblZoom();
+    pararMedir();pararZoom();pararSel();modoId=true;var bi=byId("b-id");bi.classList.add("active");bi.setAttribute("aria-pressed","true");mapEl.classList.add("select-feature-cursor");sincronizaDblZoom();
     aviso("Identificar: clique numa feição do mapa.");
   }
   function identificarClique(e){
@@ -5633,8 +5633,8 @@ const POINT_ANCHOR_TO_DIRECTION = {
     {sel:"#b-layout",t:"Layout",x:"<ul><li>Abre, em outra aba, a tela para <b>montar o mapa para imprimir</b>;</li><li>Nela entram mapa, legenda, escala, seta do Norte, textos e imagens numa folha A4;</li><li>Precisa de pelo menos uma camada.</li></ul>"},
     {sel:["#b-aprox","#b-afast"],t:"Aproximar e Afastar",x:"Clique em um dos botões e depois no mapa para dar zoom mais perto ou mais longe."},
     {sel:["#b-desfazer","#b-refazer"],t:"Desfazer e Refazer",x:"<p>Voltam ou repetem as últimas ações no mapa. Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>"},
-    {sel:"#b-regua",t:"Régua",x:"<p>Mede no mapa. Fica ativa quando há camadas.</p><ul><li>Aba <b>Traçar</b>: clique nos pontos e veja distância entre eles;</li><li>Aba <b>Feição</b>: clique numa feição de qualquer camada e veja:<ul><li>Polígono: área e perímetro;</li><li>Linha: comprimento;</li><li>Ponto: coordenadas;</li><li>Círculo desenhado: raio, diâmetro e área.</li></ul></li></ul>"},
     {sel:"#b-tabela",t:"Tabela de atributos",x:"<p>Abre a tabela da <b>camada ativa</b>. Nela você pode:</p><ul><li>Selecionar linhas, inverter a seleção e dar zoom na seleção;</li><li>Adicionar e excluir colunas;</li><li>Exportar a tabela (CSV, Excel ou JSON) e importar valores de um arquivo, casando as linhas por uma coluna-chave;</li><li>Excluir feições.</li></ul>"},
+    {sel:"#b-medir",t:"Medir",x:"<p>Mede no mapa. Fica ativa quando há camadas.</p><ul><li>Aba <b>Traçar</b>: clique nos pontos e veja distância entre eles;</li><li>Aba <b>Feição</b>: clique numa feição de qualquer camada e veja:<ul><li>Polígono: área e perímetro;</li><li>Linha: comprimento;</li><li>Ponto: coordenadas;</li><li>Círculo desenhado: raio, diâmetro e área.</li></ul></li></ul>"},
     {sel:"#b-calc",t:"Calcular",x:"<b>Calculadora de campo</b>: cria ou atualiza um campo da tabela a partir de uma expressão."},
     {sel:"#b-proj",t:"Projeções",x:"<p>Mostra ou esconde as <b>opções de projeção</b> do mapa.</p><ul><li>Ao ligar, aparece no canto superior esquerdo do mapa o botão com o nome da projeção, e a lista se abre;</li><li>Escolha, por exemplo, Web Mercator, SIRGAS 2000 ou UTM;</li><li>A projeção muda o desenho das feições.</li></ul>"},
     {sel:"#b-selec",t:"Selecionar feição",x:"<ul><li>Clique nas feições do mapa para selecioná-las (elas ficam amarelas);</li><li>Segure Shift ou Ctrl para escolher várias;</li><li>Clique de novo no botão para sair.</li></ul>"},
@@ -6191,7 +6191,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       +'<li>Gabriel Cavalcante Soares Oliveira &ndash; <a href="mailto:gabriel.soares@igdema.ufal.br">gabriel.soares@igdema.ufal.br</a></li></ul>'
       +'<h3>Objetivo</h3><p>Um SIG simples, que roda direto no navegador e não precisa de instalação, para visualizar, editar e analisar dados geoespaciais e montar mapas prontos para impressão.</p>'
       +'<h3>O que ele faz</h3><ul><li>Adiciona camadas vetoriais e raster (como shapefile, GeoPackage e GeoTIFF), com cores, simbologia e rótulos.</li>'
-      +'<li>Tabela de atributos, seleção e identificação de feições, calculadora de campo e régua (distâncias e medidas das feições).</li>'
+      +'<li>Tabela de atributos, seleção e identificação de feições, calculadora de campo e medição (distâncias e medidas das feições).</li>'
       +'<li>Desenho de feições e geoprocessamento (buffer, recorte, união, interseção, dissolver e outros).</li>'
       +'<li>Exporta a seleção em shapefile (.zip) e salva o mapa.</li>'
       +'<li>Layout em A4 com mapa, legenda, escala, seta do Norte, textos e imagens.</li></ul>'
@@ -7733,7 +7733,7 @@ var OPCOES={
   function carregarFoto(snap){
     if(!window.L||!map)return;
     map.invalidateSize();
-    pararModos();limparRegua();byId("res-regua").classList.remove("show");fecharMenu();fecharPropriedades();
+    pararModos();limparMedir();byId("res-medir").classList.remove("show");fecharMenu();fecharPropriedades();
     restaurando=true;
     camadas.forEach(function(c){map.removeLayer(c.leaf);clearLabelAnchors(c.id);soltaRenderer(c)});camadas=[];ativaId=null;proxId=1;
     grupos=[];proxGrupo=1;selIds=new Set();ancora=null;renomeando=null;
@@ -7754,25 +7754,25 @@ var OPCOES={
   function atualizarBotoes(){
     var tem=camadas.length>0;
     byId("baixar").disabled=!tem;
-    byId("b-regua").disabled=!tem;
+    byId("b-medir").disabled=!tem;
     byId("rem-cam").disabled=!(selIds.size||fundoSelecionado());
     byId("fundo-row").classList.toggle("sel",fundoSelecionado());
     byId("b-desfazer").disabled=hist.i<=0;
     byId("b-refazer").disabled=hist.i<0||hist.i>=hist.pilha.length;
     byId("vazio-mapa").hidden=tem||!!fundo;
-    if(!tem)pararRegua();
+    if(!tem)pararMedir();
   }
 
   
 /* ---------- Modos das ferramentas (só uma ativa por vez) ---------- */
   function pararZoom(){modoZoom=null;byId("b-aprox").classList.remove("active");byId("b-afast").classList.remove("active");mapEl.classList.remove("zoom-in-cursor","zoom-out-cursor")}
   function pararSel(){modoSel=false;byId("b-selec").classList.remove("active");byId("b-selec").setAttribute("aria-pressed","false");mapEl.classList.remove("select-feature-cursor");sincronizaDblZoom()}
-  function pararRegua(){pararDesenho();if(medindo){medindo.disable();medindo=null}byId("b-regua").classList.remove("active")}
-  function pararModos(){pararZoom();pararSel();pararRegua();pararId()}
+  function pararMedir(){pararDesenho();if(medindo){medindo.disable();medindo=null}byId("b-medir").classList.remove("active")}
+  function pararModos(){pararZoom();pararSel();pararMedir();pararId()}
 
   function iniciarZoom(modo){
     var b=byId(modo==="in"?"b-aprox":"b-afast"),era=b.classList.contains("active");
-    pararRegua();pararZoom();pararSel();pararId();
+    pararMedir();pararZoom();pararSel();pararId();
     if(era)return; // clicar de novo no botão ativo só desliga o modo
     modoZoom=modo;b.classList.add("active");
     mapEl.classList.add(modo==="in"?"zoom-in-cursor":"zoom-out-cursor");
@@ -7782,7 +7782,7 @@ var OPCOES={
 
   byId("b-selec").addEventListener("click",function(){
     var era=modoSel;
-    pararRegua();pararZoom();pararSel();pararId();
+    pararMedir();pararZoom();pararSel();pararId();
     this.blur();
     if(era){aviso("Modo de seleção desligado. As feições já selecionadas continuam selecionadas.");return} // só o modo desliga; a seleção permanece
     modoSel=true;this.setAttribute("aria-pressed","true");this.classList.add("active");mapEl.classList.add("select-feature-cursor");sincronizaDblZoom();
@@ -7790,31 +7790,31 @@ var OPCOES={
 
   byId("b-id").addEventListener("click",function(){
     var era=modoId;
-    pararRegua();pararZoom();pararSel();pararId();
+    pararMedir();pararZoom();pararSel();pararId();
     this.blur();
     if(era){aviso("Identificação desligada.");return}
     iniciarId();
   });
 
-  /* Régua: dois modos (abas no painel de resultado).
+  /* Medir: dois modos (abas no painel de resultado).
      • Traçar: botão esquerdo marca pontos; clicar no último ponto (ou duplo clique / Enter) termina;
        clicar no 1º ponto fecha o polígono e mostra perímetro e área. Esc cancela.
      • Feição: clique numa feição de qualquer camada visível e o painel mostra as medidas dela:
        polígono (área, perímetro…), linha (comprimento…), ponto (coordenadas) e círculo (raio, diâmetro, circunferência, área).
        Sobrepostas: clicar de novo no mesmo lugar passa para a feição seguinte. Esc desliga. */
-  var reguaGrupo=null,reguaModo="tracar";
-  /* A régua usa a cor --regua do tema atual (por padrão, o destaque do tema). Lida na hora de desenhar, e as camadas já desenhadas são repintadas quando o tema muda. */
-  function corRegua(){var v="";try{v=getComputedStyle(document.documentElement).getPropertyValue("--regua").trim()}catch(x){}return v||"#e6194b"}
-  function pintaRegua(l,c){
-    if(l.eachLayer){l.eachLayer(function(f){pintaRegua(f,c)});return}
+  var medirGrupo=null,medirModo="tracar";
+  /* A medição usa a cor --medir do tema atual (por padrão, o destaque do tema). Lida na hora de desenhar, e as camadas já desenhadas são repintadas quando o tema muda. */
+  function corMedir(){var v="";try{v=getComputedStyle(document.documentElement).getPropertyValue("--medir").trim()}catch(x){}return v||"#e6194b"}
+  function pintaMedir(l,c){
+    if(l.eachLayer){l.eachLayer(function(f){pintaMedir(f,c)});return}
     if(typeof l.setStyle!=="function")return;
     var o={color:c};
     if(l.options&&l.options.fillColor&&l.options.fillColor!=="#fff")o.fillColor=c; // o miolo branco dos vértices continua branco
     l.setStyle(o);
   }
-  window.addEventListener("gisjr:tema",function(){if(reguaGrupo)pintaRegua(reguaGrupo,corRegua())});
-  function limparRegua(){if(reguaGrupo){map.removeLayer(reguaGrupo);reguaGrupo=null}}
-  function fecharRegua(){pararRegua();limparRegua();byId("res-regua").classList.remove("show")}
+  window.addEventListener("gisjr:tema",function(){if(medirGrupo)pintaMedir(medirGrupo,corMedir())});
+  function limparMedir(){if(medirGrupo){map.removeLayer(medirGrupo);medirGrupo=null}}
+  function fecharMedir(){pararMedir();limparMedir();byId("res-medir").classList.remove("show")}
 
   /* --- formatação (pt-BR) e medidas geodésicas --- */
   function fmtNum(v,d){return v.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d})}
@@ -7919,60 +7919,60 @@ var OPCOES={
   }
 
   /* --- painel de resultado: cabeçalho + abas ficam; só o corpo muda (assim as abas não "piscam" a cada movimento do mouse) --- */
-  function painelRegua(corpo){
-    var res=byId("res-regua");
+  function painelMedir(corpo){
+    var res=byId("res-medir");
     if(!res.querySelector(".rr-corpo")){
-      res.innerHTML='<div class="rr-cab"><span>Régua</span><button type="button" class="rr-x" aria-label="Fechar a régua" title="Fechar a régua">✕</button></div>'+
+      res.innerHTML='<div class="rr-cab"><span>Medir</span><button type="button" class="rr-x" aria-label="Fechar a medição" title="Fechar a medição">✕</button></div>'+
         '<div class="rr-modos" role="group" aria-label="O que medir">'+
         '<button type="button" data-m="tracar" title="Marcar pontos no mapa e medir a distância, o perímetro e a área">Traçar</button>'+
         '<button type="button" data-m="feicao" title="Clicar numa feição e ver área, perímetro, comprimento, raio e diâmetro">Feição</button></div>'+
         '<div class="rr-corpo"></div>';
-      res.querySelector(".rr-x").onclick=fecharRegua;
-      Array.prototype.forEach.call(res.querySelectorAll(".rr-modos button"),function(b){b.onclick=function(){ativarRegua(b.getAttribute("data-m"))}});
+      res.querySelector(".rr-x").onclick=fecharMedir;
+      Array.prototype.forEach.call(res.querySelectorAll(".rr-modos button"),function(b){b.onclick=function(){ativarMedir(b.getAttribute("data-m"))}});
     }
     Array.prototype.forEach.call(res.querySelectorAll(".rr-modos button"),function(b){
-      var on=b.getAttribute("data-m")===reguaModo;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");
+      var on=b.getAttribute("data-m")===medirModo;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");
     });
     res.querySelector(".rr-corpo").innerHTML=corpo;
     res.classList.add("show");
   }
-  function linhasRegua(rows){
+  function linhasMedir(rows){
     return rows.map(function(r){return'<div class="rr-lin'+(r[2]?' sec':'')+'"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join("");
   }
 
   /* --- modo Traçar --- */
-  function iniciarRegua(){
-    limparRegua();
-    var grp=reguaGrupo=L.layerGroup().addTo(map),pts=[],res=byId("res-regua"),fim=false;
+  function iniciarMedir(){
+    limparMedir();
+    var grp=medirGrupo=L.layerGroup().addTo(map),pts=[],res=byId("res-medir"),fim=false;
     var halo=L.polyline([],{color:"#fff",weight:8,opacity:.85,interactive:false}).addTo(grp);
-    var linha=L.polyline([],{color:corRegua(),weight:4,interactive:false}).addTo(grp);
-    var elastico=L.polyline([],{color:corRegua(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
+    var linha=L.polyline([],{color:corMedir(),weight:4,interactive:false}).addTo(grp);
+    var elastico=L.polyline([],{color:corMedir(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
     function total(l){var s=0;for(var i=1;i<l.length;i++)s+=geodDist(l[i-1],l[i]);return s}
     function px(a,b){return map.latLngToContainerPoint(a).distanceTo(map.latLngToContainerPoint(b))}
-    function painel(linhas){painelRegua(linhasRegua(linhas))}
+    function painel(linhas){painelMedir(linhasMedir(linhas))}
     function rotulo(a,b){L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(L.latLngBounds(a,b).getCenter()).setContent(fmtDist(geodDist(a,b))).addTo(grp)}
     function ponto(ll){
       if(pts.length)rotulo(pts[pts.length-1],ll);
       pts.push(ll);halo.setLatLngs(pts);linha.setLatLngs(pts);
-      L.circleMarker(ll,{radius:pts.length===1?8:6,color:corRegua(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
+      L.circleMarker(ll,{radius:pts.length===1?8:6,color:corMedir(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
       painel([["Distância",fmtDist(total(pts))]]);
     }
     function parar(){
       fim=true;TQ.acao&&TQ.acao(null);map.off("click",aoClicar).off("mousemove",aoMover);document.removeEventListener("keydown",aoTecla,true);
       if(map.doubleClickZoom)map.doubleClickZoom.enable();
-      elastico.setLatLngs([]);byId("b-regua").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
+      elastico.setLatLngs([]);byId("b-medir").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
     }
     function terminar(fechar){
       if(pts.length<2){cancelar();return}
       if(fechar&&pts.length>=3){
         rotulo(pts[pts.length-1],pts[0]);
         var anel=pts.map(function(p){return[p.lng,p.lat]});anel.push(anel[0]);
-        L.polygon(pts,{color:corRegua(),weight:4,fillColor:corRegua(),fillOpacity:.18,interactive:false}).addTo(grp);
+        L.polygon(pts,{color:corMedir(),weight:4,fillColor:corMedir(),fillOpacity:.18,interactive:false}).addTo(grp);
         painel([["Perímetro",fmtDist(total(pts)+geodDist(pts[pts.length-1],pts[0]))],["Área",fmtAreaR(geodAnel(anel).a)]]);
       }else painel([["Distância total",fmtDist(total(pts))]]);
       parar();
     }
-    function cancelar(){limparRegua();res.classList.remove("show");parar()}
+    function cancelar(){limparMedir();res.classList.remove("show");parar()}
     function aoClicar(e){
       if(fim)return;var ll=e.latlng;
       if(pts.length>=3&&px(ll,pts[0])<=TQ.tol(16,32))return terminar(true);
@@ -7992,15 +7992,15 @@ var OPCOES={
     map.on("click",aoClicar).on("mousemove",aoMover);document.addEventListener("keydown",aoTecla,true);
     if(map.doubleClickZoom)map.doubleClickZoom.disable();
     map.getContainer().style.cursor="crosshair";
-    painelRegua('<div class="rr-dica">Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.</div>');
-    TQ.acao&&TQ.acao({mira:1,cancela:function(){TQ.tecla("Escape")},conclui:function(){if(pts.length<2){TQ.aviso("Marque pelo menos 2 pontos para concluir.");return}terminar(false)},fecha:function(){if(pts.length<3){TQ.aviso("Marque pelo menos 3 pontos para fechar o polígono.");return}terminar(true)},desfaz:function(){if(fim||!pts.length)return;var ls=grp.getLayers(),m=ls.filter(function(x){return x instanceof L.CircleMarker}).pop(),t=ls.filter(function(x){return x instanceof L.Tooltip}).pop();pts.pop();if(m)grp.removeLayer(m);if(pts.length&&t)grp.removeLayer(t);halo.setLatLngs(pts);linha.setLatLngs(pts);elastico.setLatLngs([]);if(pts.length)painel([["Distância",fmtDist(total(pts))]]);else painelRegua('<div class="rr-dica">Clique no mapa para marcar os pontos.</div>')}});
+    painelMedir('<div class="rr-dica">Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.</div>');
+    TQ.acao&&TQ.acao({mira:1,cancela:function(){TQ.tecla("Escape")},conclui:function(){if(pts.length<2){TQ.aviso("Marque pelo menos 2 pontos para concluir.");return}terminar(false)},fecha:function(){if(pts.length<3){TQ.aviso("Marque pelo menos 3 pontos para fechar o polígono.");return}terminar(true)},desfaz:function(){if(fim||!pts.length)return;var ls=grp.getLayers(),m=ls.filter(function(x){return x instanceof L.CircleMarker}).pop(),t=ls.filter(function(x){return x instanceof L.Tooltip}).pop();pts.pop();if(m)grp.removeLayer(m);if(pts.length&&t)grp.removeLayer(t);halo.setLatLngs(pts);linha.setLatLngs(pts);elastico.setLatLngs([]);if(pts.length)painel([["Distância",fmtDist(total(pts))]]);else painelMedir('<div class="rr-dica">Clique no mapa para marcar os pontos.</div>')}});
     return{disable:function(){if(!fim)cancelar()}};
   }
 
   /* --- modo Feição --- */
-  function iniciarReguaFeicao(){
-    limparRegua();
-    var grp=reguaGrupo=L.layerGroup().addTo(map),fim=false,ult=null;
+  function iniciarMedirFeicao(){
+    limparMedir();
+    var grp=medirGrupo=L.layerGroup().addTo(map),fim=false,ult=null;
     var DICA='<div class="rr-dica">Clique numa feição de qualquer camada visível para medir. Funciona com polígonos, linhas, pontos e com círculos desenhados.</div>';
     function destacar(f,m){
       var rc=recorteAtual(),g=rc?recortaGeom(f.geometry,rc):f.geometry;
@@ -8008,13 +8008,13 @@ var OPCOES={
         var ft={type:"Feature",properties:{},geometry:g};
         L.geoJSON(ft,{interactive:false,style:{color:"#fff",weight:8,opacity:.9,fill:false},
           pointToLayer:function(_,ll){return L.circleMarker(ll,{radius:11,color:"#fff",weight:6,fill:false,interactive:false})}}).addTo(grp);
-        L.geoJSON(ft,{interactive:false,style:{color:corRegua(),weight:4,fillColor:corRegua(),fillOpacity:.15},
-          pointToLayer:function(_,ll){return L.circleMarker(ll,{radius:9,color:corRegua(),weight:4,fillColor:"#fff",fillOpacity:1,interactive:false})}}).addTo(grp);
+        L.geoJSON(ft,{interactive:false,style:{color:corMedir(),weight:4,fillColor:corMedir(),fillOpacity:.15},
+          pointToLayer:function(_,ll){return L.circleMarker(ll,{radius:9,color:corMedir(),weight:4,fillColor:"#fff",fillOpacity:1,interactive:false})}}).addTo(grp);
       }
       if(m.circ){ // raio desenhado do centro até um vértice, com o valor
         var cc=L.latLng(m.circ.centro[1],m.circ.centro[0]),v=L.latLng(m.circ.v0[1],m.circ.v0[0]);
-        L.polyline([cc,v],{color:corRegua(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
-        L.circleMarker(cc,{radius:4,color:corRegua(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
+        L.polyline([cc,v],{color:corMedir(),weight:2,dashArray:"6,6",interactive:false}).addTo(grp);
+        L.circleMarker(cc,{radius:4,color:corMedir(),weight:3,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grp);
         L.tooltip({permanent:true,direction:"center",className:"gj-seg-tip",interactive:false}).setLatLng(L.latLngBounds(cc,v).getCenter()).setContent("r = "+fmtDist(m.circ.raio)).addTo(grp);
       }
     }
@@ -8022,49 +8022,49 @@ var OPCOES={
       if(fim)return;
       var hits=feicoesNoPonto(e.latlng),pp=map.latLngToContainerPoint(e.latlng),idx=0;
       grp.clearLayers();
-      if(!hits.length){ult=null;painelRegua('<div class="rr-dica">Nenhuma feição neste ponto. Clique sobre uma feição de uma camada visível.</div>');return}
+      if(!hits.length){ult=null;painelMedir('<div class="rr-dica">Nenhuma feição neste ponto. Clique sobre uma feição de uma camada visível.</div>');return}
       if(ult&&hits.length>1&&ult.n===hits.length&&ult.pt.distanceTo(pp)<=TQ.tol(6,18))idx=(ult.i+1)%hits.length; // mesmo lugar: alterna entre as sobrepostas
       ult={pt:pp,n:hits.length,i:idx};
       var x=hits[idx],m=null;
       try{m=medirFeicao(x.f)}catch(err){console.error(err)}
-      if(!m){painelRegua('<div class="rr-dica">Não consegui medir esta feição (tipo de geometria não suportado).</div>');return}
+      if(!m){painelMedir('<div class="rr-dica">Não consegui medir esta feição (tipo de geometria não suportado).</div>');return}
       destacar(x.f,m);
-      painelRegua('<div class="rr-sub"><b>'+m.tipo+'</b> · feição nº '+(x.i+1)+' · '+esc(x.c.name)+'</div>'+
-        linhasRegua(m.rows));
+      painelMedir('<div class="rr-sub"><b>'+m.tipo+'</b> · feição nº '+(x.i+1)+' · '+esc(x.c.name)+'</div>'+
+        linhasMedir(m.rows));
     }
     function parar(){
       fim=true;TQ.acao&&TQ.acao(null);map.off("click",aoClicar);document.removeEventListener("keydown",aoTecla,true);
       if(map.doubleClickZoom)map.doubleClickZoom.enable();
-      byId("b-regua").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
+      byId("b-medir").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
     }
-    function desligar(){limparRegua();byId("res-regua").classList.remove("show");parar()}
+    function desligar(){limparMedir();byId("res-medir").classList.remove("show");parar()}
     function aoTecla(e){if(e.key==="Escape"){e.stopPropagation();desligar()}}
     map.on("click",aoClicar);document.addEventListener("keydown",aoTecla,true);
     if(map.doubleClickZoom)map.doubleClickZoom.disable(); // cliques repetidos no mesmo lugar alternam feições, não dão zoom
     map.getContainer().style.cursor="crosshair";
-    painelRegua(DICA);
+    painelMedir(DICA);
     TQ.acao&&TQ.acao({mira:1,cancela:function(){TQ.tecla("Escape")}});
     return{disable:function(){if(!fim)desligar()}};
   }
 
-  function ativarRegua(modo){
-    pararRegua();pararZoom();pararSel();pararId();
+  function ativarMedir(modo){
+    pararMedir();pararZoom();pararSel();pararId();
     if(!map||!window.L){aviso("O mapa não carregou — verifique sua conexão.");return}
-    reguaModo=modo==="feicao"?"feicao":"tracar";
-    byId("b-regua").classList.add("active");
-    if(reguaModo==="feicao"){
-      medindo=iniciarReguaFeicao();
-      aviso("Régua (feição): clique numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Esc desliga.",4200);
+    medirModo=modo==="feicao"?"feicao":"tracar";
+    byId("b-medir").classList.add("active");
+    if(medirModo==="feicao"){
+      medindo=iniciarMedirFeicao();
+      aviso("Medir (feição): clique numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Esc desliga.",4200);
     }else{
-      medindo=iniciarRegua();
-      aviso("Régua: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",4200);
+      medindo=iniciarMedir();
+      aviso("Medir: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",4200);
     }
   }
-  byId("b-regua").addEventListener("click",function(){
+  byId("b-medir").addEventListener("click",function(){
     var era=this.classList.contains("active");
-    pararRegua();pararZoom();pararSel();pararId();
-    if(era){limparRegua();byId("res-regua").classList.remove("show");return}
-    ativarRegua("tracar");
+    pararMedir();pararZoom();pararSel();pararId();
+    if(era){limparMedir();byId("res-medir").classList.remove("show");return}
+    ativarMedir("tracar");
   });
 
   // Calcular (calculadora de campo): abre o diálogo para criar/atualizar um campo por expressão.
@@ -9603,7 +9603,7 @@ var OPCOES={
   }
   function iniciarDesenho(tipo){
     if(!map||!window.L||!L.Draw){aviso("As ferramentas de desenho não carregaram — verifique sua conexão.");return}
-    pararRegua();pararZoom();pararSel();pararId();pararDesenho();
+    pararMedir();pararZoom();pararSel();pararId();pararDesenho();
     var d={tipo:tipo};
     var toque=noToque();if(toque)vigiaToques();
     if(tipo==="elipse")desenharElipse(d);
@@ -12450,27 +12450,27 @@ document.addEventListener("click",function(e){
   :root{--alca:52px}
 }
 
-/* Régua no celular: "Traçar" e "Feição" viram dois botões logo acima da barra de ação (mira, voltar, concluir, cancelar).
+/* Medir no celular: "Traçar" e "Feição" viram dois botões logo acima da barra de ação (mira, voltar, concluir, cancelar).
    O painel do topo fica só com a dica/resultado e o ✕. A gaveta Camadas, quando aberta, cobre o dock e a barra. */
 @media (pointer:coarse){
-  #regua-dock{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;display:flex;gap:8px;
+  #medir-dock{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;display:flex;gap:8px;
     bottom:calc(var(--alca) + 12px + env(safe-area-inset-bottom,0px))}
-  body.com-barra-acao #regua-dock{bottom:calc(var(--alca) + var(--barra-h,72px) + 20px + env(safe-area-inset-bottom,0px))}
-  #regua-dock[hidden]{display:none}
-  #regua-dock button{min-height:44px;min-width:104px;padding:0 20px;border-radius:999px;border:2px solid var(--linha);
+  body.com-barra-acao #medir-dock{bottom:calc(var(--alca) + var(--barra-h,72px) + 20px + env(safe-area-inset-bottom,0px))}
+  #medir-dock[hidden]{display:none}
+  #medir-dock button{min-height:44px;min-width:104px;padding:0 20px;border-radius:999px;border:2px solid var(--linha);
     background:var(--card);color:var(--agua);font:inherit;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)}
-  #regua-dock button[aria-pressed="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
-  #res-regua{padding-right:44px}
-  #res-regua.rr-so-dica{display:none!important}   /* só a dica de instrução: não mostra o aviso */
-  #res-regua .rr-modos{display:none}
-  #res-regua .rr-cab{position:absolute;top:2px;right:2px;margin:0}
-  #res-regua .rr-cab span{display:none}
-  #res-regua .rr-x{min-width:40px;min-height:40px;padding:0}
+  #medir-dock button[aria-pressed="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
+  #res-medir{padding-right:44px}
+  #res-medir.rr-so-dica{display:none!important}   /* só a dica de instrução: não mostra o aviso */
+  #res-medir .rr-modos{display:none}
+  #res-medir .rr-cab{position:absolute;top:2px;right:2px;margin:0}
+  #res-medir .rr-cab span{display:none}
+  #res-medir .rr-x{min-width:40px;min-height:40px;padding:0}
   .camadas.aberta{z-index:1400}
-  body.com-regua-dock #aviso-t{bottom:calc(var(--alca) + 72px + env(safe-area-inset-bottom,0px))}
-  body.com-regua-dock.com-barra-acao #aviso-t{bottom:calc(var(--alca) + var(--barra-h,72px) + 76px + env(safe-area-inset-bottom,0px))}
-  body.com-regua-dock #proj-xy{bottom:calc(var(--alca) + 66px + var(--tab-h,0px))}
-  body.com-regua-dock.com-barra-acao #proj-xy{bottom:calc(var(--alca) + var(--barra-h,72px) + 74px + env(safe-area-inset-bottom,0px))}
+  body.com-medir-dock #aviso-t{bottom:calc(var(--alca) + 72px + env(safe-area-inset-bottom,0px))}
+  body.com-medir-dock.com-barra-acao #aviso-t{bottom:calc(var(--alca) + var(--barra-h,72px) + 76px + env(safe-area-inset-bottom,0px))}
+  body.com-medir-dock #proj-xy{bottom:calc(var(--alca) + 66px + var(--tab-h,0px))}
+  body.com-medir-dock.com-barra-acao #proj-xy{bottom:calc(var(--alca) + var(--barra-h,72px) + 74px + env(safe-area-inset-bottom,0px))}
 }
 
 /* Menus suspensos (<select>) no toque: lista ancorada embaixo do campo, no estilo do menu do computador e do app,
@@ -12569,10 +12569,10 @@ document.addEventListener("click",function(e){
   #color-picker-popover .cp-header { min-height: 48px; cursor: default; }
   #proj-xy { bottom: calc(var(--alca) + 10px + var(--tab-h, 0px)); }      /* acima da alça da gaveta */
   body.com-barra-acao #proj-xy { bottom: calc(var(--alca) + var(--barra-h, 72px) + 22px + env(safe-area-inset-bottom, 0px)); }
-  #res-regua { left: 10px; right: 10px; max-width: none; }
-  body:has(#res-regua.show) #res-regua { left: 56px; }                     /* o chip vira ícone e o painel usa o resto da largura */
-  body:has(#res-regua.show) #proj-nome, body:has(#res-regua.show) #proj-btn .cr { display: none; }
-  body:has(#res-regua.show) #tq-pill, body:has(#res-regua.show) #gj-pill { top: calc(104px + env(safe-area-inset-top, 0px)); }
+  #res-medir { left: 10px; right: 10px; max-width: none; }
+  body:has(#res-medir.show) #res-medir { left: 56px; }                     /* o chip vira ícone e o painel usa o resto da largura */
+  body:has(#res-medir.show) #proj-nome, body:has(#res-medir.show) #proj-btn .cr { display: none; }
+  body:has(#res-medir.show) #tq-pill, body:has(#res-medir.show) #gj-pill { top: calc(104px + env(safe-area-inset-top, 0px)); }
 }
 @media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) {
   /* a barrinha de altura da tabela volta no celular: arrastar muda a altura; a área de toque é maior que no mouse */
@@ -12592,7 +12592,7 @@ document.addEventListener("click",function(e){
   .camadas h2 { touch-action: none; }                                          /* arrastar a alça não rola a página */
 }
 
-/* O aviso temporário nunca captura toques: ele aparece sobre o mapa e engolia os primeiros pontos da régua e do desenho */
+/* O aviso temporário nunca captura toques: ele aparece sobre o mapa e engolia os primeiros pontos da medição e do desenho */
 @media (pointer:coarse) { #aviso-t { pointer-events: none; } }
 
 /* Passo 19/20: nada fica sob o teclado */
@@ -12634,8 +12634,8 @@ TQ.aviso = function (t, ms) {
 var TROCAS = [
   ["Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.",
    "Toque no mapa para marcar os pontos. Use Concluir para terminar, Fechar para medir uma área e Cancelar para sair."],
-  ["Régua: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",
-   "Régua: toque no mapa para marcar pontos. Use Concluir para terminar, Fechar para medir uma área e Cancelar para sair."],
+  ["Medir: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",
+   "Medir: toque no mapa para marcar pontos. Use Concluir para terminar, Fechar para medir uma área e Cancelar para sair."],
   ["clique numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Esc desliga.",
    "toque numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Toque em Cancelar para desligar."],
   ["Clique numa feição de qualquer camada visível para medir.", "Toque numa feição de qualquer camada visível para medir."],
@@ -12683,7 +12683,7 @@ if (avisoEl) new MutationObserver(function () {
   if (n !== avisoEl.textContent) avisoEl.textContent = n;            // só escreve se mudou (evita laço)
 }).observe(avisoEl, { childList: true, characterData: true, subtree: true });
 
-var resEl = $("res-regua");
+var resEl = $("res-medir");
 if (resEl) new MutationObserver(function () {
   Array.prototype.forEach.call(resEl.querySelectorAll(".rr-dica"), function (d) {
     if (d.children.length) return;
@@ -12715,7 +12715,7 @@ function miraMostra(on) {
   } else if (miraEl) { miraEl.remove(); miraEl = null; }
 }
 
-// "Marcar aqui": age como se o mouse clicasse no centro do mapa (régua, Leaflet.Draw e círculo/elipse reagem a esses eventos)
+// "Marcar aqui": age como se o mouse clicasse no centro do mapa (medição, Leaflet.Draw e círculo/elipse reagem a esses eventos)
 TQ.marcarAqui = function () {
   var m = TQ.map; if (!m) return;
   var c = m.getContainer(), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -12804,13 +12804,13 @@ TQ.acao = function (a) {
 };
 
 /* ==========================================================================
-   Régua — botões Traçar / Feição acima da barra de ação (celular)
+   Medir — botões Traçar / Feição acima da barra de ação (celular)
    Os botões repassam o toque aos botões de modo do painel (que ficam escondidos),
-   então a lógica da régua continua a mesma.
+   então a lógica da medição continua a mesma.
    ========================================================================== */
 (function () {
-  var res = $("res-regua"); if (!res) return;
-  var dock = el("div"); dock.id = "regua-dock"; dock.hidden = true;
+  var res = $("res-medir"); if (!res) return;
+  var dock = el("div"); dock.id = "medir-dock"; dock.hidden = true;
   dock.setAttribute("role", "group"); dock.setAttribute("aria-label", "O que medir");
   [["tracar", "Traçar", "Marcar pontos no mapa e medir a distância, o perímetro e a área"],
    ["feicao", "Feição", "Tocar numa feição e ver área, perímetro, comprimento, raio e diâmetro"]].forEach(function (p) {
@@ -12829,7 +12829,7 @@ TQ.acao = function (a) {
     if (res.classList.contains("rr-so-dica") !== soDica) res.classList.toggle("rr-so-dica", soDica);
     var on = res.classList.contains("show");
     dock.hidden = !on;
-    document.body.classList.toggle("com-regua-dock", on);
+    document.body.classList.toggle("com-medir-dock", on);
     Array.prototype.forEach.call(dock.querySelectorAll("button"), function (b) {
       var o = res.querySelector('.rr-modos button[data-m="' + b.dataset.m + '"]');
       b.setAttribute("aria-pressed", o && o.classList.contains("on") ? "true" : "false");
@@ -13140,7 +13140,7 @@ traduzPassos(window.PASSOS_TUTORIAL_MAPA);
 function coordsLigadas() { try { return localStorage.getItem("gisjr:coords") === "1"; } catch (x) { return false; } }
 function centroXY() {                                                    // o aplicativo mostra o ponto de um "mousemove": aqui, o centro
   var m = TQ.map;
-  if (!m || acaoAtual || !coordsLigadas()) return;                        // com régua ou desenho em andamento, não interfere
+  if (!m || acaoAtual || !coordsLigadas()) return;                        // com medição ou desenho em andamento, não interfere
   m.fire("mousemove", { latlng: m.getCenter() });
 }
 if (window.L && L.Map) L.Map.addInitHook(function () {
@@ -13217,6 +13217,78 @@ document.addEventListener("click", function (e) {
    Entrega 4 — Passo 19: no toque o teclado só sobe quando a pessoa toca num campo
    ========================================================================== */
 addEventListener("resize", alturaBarra);
+})();
+</script>
+<style id="aviso-deslizar-css">
+/* Balão preto de aviso: dá para deslizar para o lado para dispensar, como uma notificação */
+#aviso-t{-webkit-user-select:none;user-select:none;touch-action:none;will-change:transform,opacity}
+</style>
+<script id="aviso-deslizar-js">
+/* Deslizar o balão preto de aviso para o lado (esquerda ou direita) o dispensa, como uma notificação pop-up.
+   Mesmo no celular, onde o balão não captura toques (para não engolir os pontos de medição e desenho), o gesto é
+   reconhecido pela posição do dedo: se ele começa sobre o balão e anda na horizontal, o balão acompanha o dedo, e o
+   que estiver embaixo (mapa/folha) não recebe esse arrasto. Um toque simples continua passando direto para baixo. */
+(function () {
+var el = document.getElementById("aviso-t"); if (!el) return;
+function visivel() { return !el.hidden; }
+function esconder() { el.hidden = true; }
+var d = null, tok = 0, semClique = 0, emCancel = false, TRANS = "transform .18s ease-out,opacity .18s ease-out";
+function dentro(x, y) { var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; }
+function limpa() { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
+function sai(dir) {
+  var meu = ++tok;
+  el.style.transition = TRANS;
+  el.style.transform = "translateX(calc(-50% + " + (dir * Math.max(window.innerWidth * 0.6, 260)) + "px))";
+  el.style.opacity = "0";
+  setTimeout(function () { if (meu !== tok) return; esconder(); limpa(); }, 200);
+}
+function volta() {
+  var meu = ++tok;
+  el.style.transition = TRANS; el.style.transform = ""; el.style.opacity = "";
+  setTimeout(function () { if (meu === tok) el.style.transition = ""; }, 220);
+}
+function cancelaToque(e) { /* quem já tinha começado a tratar esse dedo (mover item, mover mapa…) é cancelado */
+  emCancel = true;
+  try { if (e.target && e.target.dispatchEvent) e.target.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, bubbles: true, composed: true })); } catch (x) {}
+  emCancel = false;
+}
+window.addEventListener("pointerdown", function (e) {
+  if (!e.isTrusted) return;
+  if (!e.isPrimary) { if (d && !d.eng) d = null; return; }   /* 2º dedo: é pinça, não é deslizar o balão */
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (!visivel() || !dentro(e.clientX, e.clientY)) { d = null; return; }
+  tok++; limpa();
+  d = { id: e.pointerId, x: e.clientX, dx: 0, eng: false, vx: 0, lx: e.clientX, lt: e.timeStamp, y: e.clientY };
+}, true);
+window.addEventListener("pointermove", function (e) {
+  if (!d || !e.isTrusted || e.pointerId !== d.id) return;
+  var dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.eng) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { d.eng = true; cancelaToque(e); if (!d) return; }
+    else { if (Math.abs(dy) > 14) d = null; return; }       /* gesto vertical: não é deslizar o balão */
+  }
+  var dt = e.timeStamp - d.lt; if (dt > 0) d.vx = 0.6 * d.vx + 0.4 * ((e.clientX - d.lx) / dt);
+  d.lx = e.clientX; d.lt = e.timeStamp; d.dx = dx;
+  el.style.transition = "none";
+  el.style.transform = "translateX(calc(-50% + " + dx + "px))";
+  el.style.opacity = String(Math.max(0.15, 1 - Math.abs(dx) / Math.max(el.offsetWidth, 120)));
+  e.stopImmediatePropagation();
+}, true);
+function bloqueia(e) { if (d && d.eng) { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); } }
+window.addEventListener("touchmove", bloqueia, { capture: true, passive: false });
+window.addEventListener("mousemove", bloqueia, true);
+function fim(e) {
+  if (emCancel || !d || !e.isTrusted || e.pointerId !== d.id) return;
+  var s = d; d = null;
+  if (!s.eng) return;
+  e.stopImmediatePropagation(); semClique = Date.now() + 400;
+  var w = Math.max(el.offsetWidth, 120);
+  if (Math.abs(s.dx) > Math.max(70, w * 0.3) || (Math.abs(s.vx) > 0.6 && Math.abs(s.dx) > 30)) sai(s.dx < 0 ? -1 : 1);
+  else volta();
+}
+window.addEventListener("pointerup", fim, true);
+window.addEventListener("pointercancel", fim, true);
+window.addEventListener("click", function (e) { if (Date.now() < semClique) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
 </script>
 </body>
