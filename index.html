@@ -1636,6 +1636,9 @@ html[data-tema="escuro"]{--mb-bg:#1e2423;--mb-borda:#38413c;--mb-hover:#343d39;-
 #mb-drop button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--tinta);padding:9px 12px;font:inherit;font-size:14px;border-radius:4px;cursor:pointer}
 #mb-drop button:hover:not(:disabled){background:var(--mb-drop-hover)}#mb-drop button:disabled{color:var(--mb-off);cursor:default}
 #mb-drop .mb-sep{height:1px;background:var(--mb-sep);margin:4px 0}#mb-drop .mb-sec{padding:6px 12px 2px;font-size:12px;color:var(--tinta-2)}
+/* item de menu ligado (ex.: Visualizar > Coordenadas): fica verde, igual aos botões de ferramenta ativos */
+#mb-drop button.ativo,#mb-drop button.ativo:hover:not(:disabled){background:var(--agua);color:#fff}
+html[data-tema] #mb-drop button.ativo,html[data-tema] #mb-drop button.ativo:hover:not(:disabled){color:var(--papel)}
 /* Janelinha de exemplo ao passar o mouse nos itens do menu Vetor */
 #mb-tip{position:fixed;z-index:3600;width:290px;max-width:92vw;box-sizing:border-box;padding:10px 12px 12px;background:var(--mb-drop);color:var(--tinta);border:1px solid var(--mb-drop-borda);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none}
 #mb-tip[hidden]{display:none}
@@ -1817,6 +1820,23 @@ html[data-tema]{--regua-texto:var(--papel)}
 #ie .lp-rodape .mini{padding:8px 16px;font-size:16px}
 @media (max-width:640px){#ie{padding:0}#ie-janela{border-radius:0;height:100%}}
 </style>
+<script id="toque-base">
+/* Base do modo toque (celular e tablet). No computador (mouse): toque e cel valem false, tol() devolve o valor de hoje e altura() devolve innerHeight. */
+window.TQ = (function () {
+  var toque = matchMedia("(pointer:coarse)");
+  var cel = matchMedia("(pointer:coarse) and (max-width:640px), (pointer:coarse) and (max-height:500px)");
+  var api = {
+    toque: toque,   /* TQ.toque.matches: celular ou tablet (comportamento) */
+    cel: cel,       /* TQ.cel.matches: layout de celular, em pé ou deitado */
+    gav: toque,     /* TQ.gav.matches: gaveta de camadas (celular e tablet) */
+    map: null,      /* o mapa; capturado abaixo, só no toque */
+    tol: function (desk, t) { return toque.matches ? t : desk; },
+    altura: function () { return (toque.matches && window.visualViewport) ? visualViewport.height : innerHeight; }
+  };
+  if (toque.matches && window.L && L.Map) L.Map.addInitHook(function () { api.map = api.map || this; });
+  return api;
+})();
+</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -3252,7 +3272,7 @@ function excluirMapa(id){
     function pos(f){var i=ix.get(f);return i===undefined?c.geojson.features.indexOf(f):i}
     soltaRenderer(c);
     c._canvas=usaCanvas(c);
-    var rend=c._canvas?(c._rend=L.canvas({pane:pn})):null;
+    var rend=c._canvas?(c._rend=L.canvas(TQ.toque.matches?{pane:pn,tolerance:14}:{pane:pn})):null;
     // Em projeção com meridiano central ≠ 0° as feições que cruzam o "fundo" do mapa são cortadas só para desenhar (ver recortaGeom);
     // as feições recortadas são cópias, e "orig" leva cada cópia de volta à feição verdadeira (seleção, tabela e identificar usam a original).
     var rc=recorteAtual(),orig=null,fonte=c.geojson;
@@ -3271,7 +3291,7 @@ function excluirMapa(id){
       pointToLayer:function(f,ll){
         f=de(f);
         var st=estilo(c,c.sel.has(pos(f)),f);
-        return L.circleMarker(ll,Object.assign({pane:pn,radius:5},st,rend?{renderer:rend}:null));
+        return L.circleMarker(ll,Object.assign({pane:pn,radius:TQ.tol(5,9)},st,rend?{renderer:rend}:null));
       },
       onEachFeature:function(f,lyr){
         f=de(f);lyr.feature=f;
@@ -5571,7 +5591,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
   function identificarClique(e){
     if(!modoId)return;
     var ll=e.latlng,pt=turf.point([ll.lng,ll.lat]);
-    var tol=map.distance(ll,map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([10,0])));
+    var tol=map.distance(ll,map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([TQ.tol(10,24),0])));
     var hits=[];
     for(var i=camadas.length-1;i>=0&&hits.length<5;i--){
       var c=camadas[i];if(!c.visible||c.isRaster)continue;
@@ -5774,12 +5794,398 @@ const POINT_ANCHOR_TO_DIRECTION = {
     if(!window.gisTour||byId("mapa").hidden)return;
     window.gisTour.oferecer("mapa",{titulo:"Quer um tutorial rápido?",texto:"Posso mostrar, com balões e destacando cada parte da tela, como o SigJr funciona:<ul><li>Desde adicionar camadas;</li><li>Até o que cada ferramenta faz;</li><li>E como ajustar cores e rótulos nas Propriedades.</li></ul>"},abrirTutorialMapa);
   }
+  /* ---- Ovo de Páscoa, só dentro de Ajuda > Sobre o projeto: a tecla T abre o SitJr (Tetris); nos aparelhos de toque, 5 toques seguidos no título abrem o SigBird (Flappy) ----
+     O jogo só existe enquanto a janela dele está aberta: ao fechar, o laço de animação é cancelado e os ouvintes saem.
+     Nada fora do "Sobre o projeto" escuta a tecla T. */
+  var jogoAberto=null;
+  /* peças do Tetris e desenho de uma célula: usados pelo SitJr (Tetris) e pelo SigBird (barras dos canos) */
+  var JG_FORMAS=[
+    {c:"#13b5d8",m:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]]},
+    {c:"#f2c200",m:[[1,1],[1,1]]},
+    {c:"#a63cc4",m:[[0,1,0],[1,1,1],[0,0,0]]},
+    {c:"#2bb04a",m:[[0,1,1],[1,1,0],[0,0,0]]},
+    {c:"#e2402f",m:[[1,1,0],[0,1,1],[0,0,0]]},
+    {c:"#1f2fe0",m:[[1,0,0],[1,1,1],[0,0,0]]},
+    {c:"#f07d12",m:[[0,0,1],[1,1,1],[0,0,0]]}
+  ];
+  function jgCelula(ctx,x,y,s,cor){ctx.fillStyle=cor;ctx.fillRect(x*s,y*s,s,s);ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=1;ctx.strokeRect(x*s+.5,y*s+.5,s-1,s-1)}
+  function abrirTetris(){
+    if(jogoAberto)return;
+    var COLS=10,LIN=20,C=18,CHAVE="mapinha:tetris-recorde",dpr=window.devicePixelRatio||1;
+    var cs=getComputedStyle(document.documentElement);
+    var corFundo=(cs.getPropertyValue("--bg-campo")||"").trim()||"#f4f4f4",corLinha=(cs.getPropertyValue("--linha")||"").trim()||"#222",corTinta=(cs.getPropertyValue("--tinta")||"").trim()||"#111";
+    var ant=document.activeElement;
+
+    /* ---- janela ---- */
+    var ov=document.createElement("div");
+    ov.id="jogo-ov";ov.style.cssText="position:fixed;inset:0;z-index:7100;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:20px";
+    var box=document.createElement("div");
+    box.className="dlg-box";box.style.cssText="max-width:340px;outline:none";box.tabIndex=-1;
+    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","SitJr");
+    var tit=document.createElement("h2");tit.style.cssText="font-size:17px;margin:0 0 12px";
+    /* o nome "SitJr": cada letra com a cor de uma peça (S verde, I ciano, T roxa, J azul, Z vermelha); nos temas escuros, tons mais claros para o roxo e o azul */
+    var tm=document.documentElement.getAttribute("data-tema"),esc=!!tm&&tm!=="claro";
+    var LETRAS=[["S","#2bb04a"],["i","#13b5d8"],["t",esc?"#cf79ea":"#a63cc4"],["J",esc?"#6b79ff":"#1f2fe0"],["r","#e2402f"]];
+    LETRAS.forEach(function(l){var sp=document.createElement("span");sp.textContent=l[0];sp.style.color=l[1];tit.appendChild(sp)});
+    var tx=document.createTextNode("");tit.appendChild(tx);
+    var corpo=document.createElement("div");corpo.style.cssText="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin:0 0 14px";
+    var cv=document.createElement("canvas");cv.width=COLS*C*dpr;cv.height=LIN*C*dpr;cv.style.cssText="width:"+(COLS*C)+"px;height:"+(LIN*C)+"px;border:2px solid "+corLinha+";background:"+corFundo+";flex:none";
+    cv.setAttribute("aria-hidden","true");
+    var lado=document.createElement("div");lado.style.cssText="font-size:14px";
+    var lp=document.createElement("div");lp.textContent="Próxima peça:";lp.style.marginBottom="8px";
+    var cn=document.createElement("canvas");cn.width=64*dpr;cn.height=64*dpr;cn.style.cssText="width:64px;height:64px";cn.setAttribute("aria-hidden","true");
+    lado.appendChild(lp);lado.appendChild(cn);corpo.appendChild(cv);corpo.appendChild(lado);
+    var bt=document.createElement("div");bt.className="dlg-bts";
+    var fe=document.createElement("button");fe.type="button";fe.className="mini ok";fe.textContent="Fechar";fe.tabIndex=-1;
+    bt.appendChild(fe);box.appendChild(tit);box.appendChild(corpo);box.appendChild(bt);ov.appendChild(box);document.body.appendChild(ov);
+    var g=cv.getContext("2d"),gn=cn.getContext("2d");g.scale(dpr,dpr);gn.scale(dpr,dpr);
+
+    /* ---- estado ----
+       Pontuação do Tetris Guideline (a usada nos Tetris modernos): linha simples 100, dupla 300, tripla 500 e Tetris (4 linhas) 800, tudo vezes o nível;
+       Tetris seguido de outro Tetris (back-to-back) vale 1,5x; combo de linhas seguidas soma 50 x combo x nível;
+       descida acelerada (seta para baixo) 1 ponto por célula e queda direta (espaço) 2 pontos por célula, sem multiplicar pelo nível.
+       O nível sobe a cada 10 linhas e acelera a queda. */
+    var grade,atual,prox,saco,pontos,linhas,fim,acum,ult,raf=0,recorde=0,baixo=false,acumB=0,combo=-1,b2b=false,INT_BAIXO=40;
+    try{recorde=parseInt(localStorage.getItem(CHAVE),10)||0}catch(e){}
+    function sorteia(){
+      if(!saco||!saco.length){saco=JG_FORMAS.slice();for(var i=saco.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=saco[i];saco[i]=saco[j];saco[j]=t}}
+      var f=saco.pop();return {m:f.m,c:f.c,x:0,y:0};
+    }
+    function gira(m){var n=m.length,r=[],i,j;for(i=0;i<n;i++){r.push([]);for(j=0;j<n;j++)r[i].push(m[n-1-j][i])}return r}
+    function bate(m,x,y){
+      var i,j;for(i=0;i<m.length;i++)for(j=0;j<m[i].length;j++){
+        if(!m[i][j])continue;var nx=x+j,ny=y+i;
+        if(nx<0||nx>=COLS||ny>=LIN)return true;
+        if(ny>=0&&grade[ny][nx])return true;
+      }return false;
+    }
+    function titulo(){tx.nodeValue=": "+pontos+(pontos===1?" ponto":" pontos")+" [recorde: "+Math.max(recorde,pontos)+"]"}
+    function salvaRecorde(){if(pontos>recorde){recorde=pontos;try{localStorage.setItem(CHAVE,String(recorde))}catch(e){}}}
+    function entra(){
+      atual=prox;prox=sorteia();atual.x=Math.floor((COLS-atual.m.length)/2);atual.y=0;
+      if(bate(atual.m,atual.x,atual.y)){fim=true;baixo=false;salvaRecorde();cancelAnimationFrame(raf);raf=0}
+    }
+    function novo(){
+      grade=[];for(var i=0;i<LIN;i++){grade.push([]);for(var j=0;j<COLS;j++)grade[i].push(0)}
+      saco=null;pontos=0;linhas=0;combo=-1;b2b=false;baixo=false;acumB=0;fim=false;acum=0;ult=0;prox=sorteia();entra();titulo();desenha();
+      if(!fim&&!raf)raf=requestAnimationFrame(quadro);
+    }
+    function trava(){
+      var i,j,l,m=atual.m,cheias=0,nivel=Math.floor(linhas/10)+1,ganho=0;
+      for(i=0;i<m.length;i++)for(j=0;j<m[i].length;j++)if(m[i][j]&&atual.y+i>=0)grade[atual.y+i][atual.x+j]=atual.c;
+      for(i=LIN-1;i>=0;i--){
+        if(grade[i].every(function(v){return v})){grade.splice(i,1);l=[];for(j=0;j<COLS;j++)l.push(0);grade.unshift(l);cheias++;i++}
+      }
+      baixo=false; /* depois de travar, é preciso soltar e apertar a seta de novo: a peça seguinte não despenca sozinha */
+      if(cheias){
+        combo++;
+        ganho=[0,100,300,500,800][cheias]*nivel;
+        if(cheias===4){if(b2b)ganho=Math.floor(ganho*1.5);b2b=true}else b2b=false;
+        ganho+=50*combo*nivel;
+        linhas+=cheias;
+      }else combo=-1;
+      pontos+=ganho;salvaRecorde();entra();titulo();
+    }
+    function desce(manual){if(!bate(atual.m,atual.x,atual.y+1)){atual.y++;if(manual){pontos+=1;salvaRecorde();titulo()}}else trava();desenha()}
+    function move(dx){if(!bate(atual.m,atual.x+dx,atual.y)){atual.x+=dx;desenha()}}
+    function roda(){
+      var r=gira(atual.m),k=[0,-1,1,-2,2],i;
+      for(i=0;i<k.length;i++)if(!bate(r,atual.x+k[i],atual.y)){atual.m=r;atual.x+=k[i];desenha();return}
+    }
+    function solta(){var n=0;while(!bate(atual.m,atual.x,atual.y+1)){atual.y++;n++}pontos+=2*n;trava();desenha()}
+
+    /* ---- desenho ---- */
+    function desenha(){
+      var i,j,m;
+      g.clearRect(0,0,COLS*C,LIN*C);
+      for(i=0;i<LIN;i++)for(j=0;j<COLS;j++)if(grade[i][j])jgCelula(g,j,i,C,grade[i][j]);
+      if(!fim&&atual){m=atual.m;for(i=0;i<m.length;i++)for(j=0;j<m[i].length;j++)if(m[i][j]&&atual.y+i>=0)jgCelula(g,atual.x+j,atual.y+i,C,atual.c)}
+      gn.clearRect(0,0,64,64);
+      if(prox){
+        m=prox.m;var x0=9,x1=-1,y0=9,y1=-1;
+        for(i=0;i<m.length;i++)for(j=0;j<m[i].length;j++)if(m[i][j]){if(j<x0)x0=j;if(j>x1)x1=j;if(i<y0)y0=i;if(i>y1)y1=i}
+        var s=14,ox=(64-(x1-x0+1)*s)/2/s,oy=(64-(y1-y0+1)*s)/2/s;
+        for(i=y0;i<=y1;i++)for(j=x0;j<=x1;j++)if(m[i][j])jgCelula(gn,j-x0+ox,i-y0+oy,s,prox.c);
+      }
+      if(fim){
+        g.fillStyle="rgba(0,0,0,.6)";g.fillRect(0,LIN*C/2-34,COLS*C,68);
+        g.fillStyle="#fff";g.textAlign="center";g.font="bold 20px sans-serif";g.fillText("Fim de jogo",COLS*C/2,LIN*C/2-4);
+        g.font="13px sans-serif";g.fillText("Enter: jogar de novo",COLS*C/2,LIN*C/2+18);
+      }
+    }
+    function quadro(t){
+      raf=requestAnimationFrame(quadro);
+      if(!ult)ult=t;var dt=Math.min(t-ult,100);ult=t;
+      acum+=dt;var iv=Math.max(120,700-Math.floor(linhas/10)*60);
+      if(acum>=iv){acum=0;desce(false)}
+      if(baixo&&!fim){acumB+=dt;while(baixo&&!fim&&acumB>=INT_BAIXO){acumB-=INT_BAIXO;desce(true);acum=0}}
+    }
+
+    /* ---- entrada e saída ---- */
+    function fechar(){
+      salvaRecorde();cancelAnimationFrame(raf);raf=0;
+      document.removeEventListener("keydown",tecla,true);document.removeEventListener("keyup",soltaTecla,true);window.removeEventListener("blur",perdeFoco);
+      if(ov.parentNode)ov.parentNode.removeChild(ov);jogoAberto=null;
+      if(ant&&ant.focus){try{ant.focus()}catch(x){}}
+    }
+    function tecla(e){
+      var k=e.key;
+      if(k==="Escape"){fechar()}
+      else if(k==="Tab"){/* o foco fica no jogo */}
+      else if(k==="Enter"){if(fim)novo()}
+      else if(k==="ArrowLeft"){if(!fim)move(-1)}
+      else if(k==="ArrowRight"){if(!fim)move(1)}
+      else if(k==="ArrowUp"){if(!fim)roda()}
+      else if(k==="ArrowDown"){
+        /* o sistema operacional só repete a tecla depois de uma pausa: por isso a descida acelerada é feita aqui, no laço do jogo */
+        if(!fim&&!e.repeat&&!baixo){baixo=true;acumB=0;acum=0;desce(true)}
+      }
+      else if(k===" "||k==="Spacebar"){if(!fim)solta()}
+      else return;
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+    function soltaTecla(e){
+      if(e.key==="ArrowDown"){baixo=false;e.preventDefault();e.stopImmediatePropagation()}
+      else if(e.key===" "||e.key==="Spacebar"){e.preventDefault();e.stopImmediatePropagation()}
+    }
+    function perdeFoco(){baixo=false}
+    fe.addEventListener("click",fechar);
+    ov.addEventListener("mousedown",function(e){if(e.target===ov)fechar()});
+    document.addEventListener("keydown",tecla,true);document.addEventListener("keyup",soltaTecla,true);window.addEventListener("blur",perdeFoco);
+    jogoAberto={fechar:fechar};
+    novo();
+    try{box.focus({preventScroll:true})}catch(x){box.focus()}
+  }
+  /* ---- SigBird: o ovo de Páscoa dos aparelhos de toque (pointer:coarse), no lugar do SitJr. Abre com 5 toques seguidos no título de "Sobre o SigJr.".
+     É um Flappy Bird feito com o que o SitJr já tem: os canos são barras de 4 células (a peça I) nas cores das peças, desenhadas com jgCelula().
+     O personagem é sempre o contorno de um estado brasileiro sorteado dos zips do repositório (estados/XX_UF_2025.zip), só quando o jogo abre; feições das
+     camadas do mapa não entram. O contorno é guardado com poucos pontos (precisão mínima). */
+  var jgUF={}; // estados já lidos dos zips nesta visita: sigla → contorno
+  function jgPoligono(f){return !!(f&&f.geometry&&/Polygon/.test(f.geometry.type))}
+  // Douglas-Peucker "até N pontos": parte do anel inteiro e vai acrescentando, um a um, o ponto que mais se afasta da forma já montada. Assim os N pontos são os que mais definem o contorno.
+  function jgSimplifica(p,N){
+    var n=p.length,keep,seg,cnt=2,bi,i,s;
+    if(n<=N)return p;
+    function dev(a,b){
+      var ax=p[a][0],ay=p[a][1],dx=p[b][0]-ax,dy=p[b][1]-ay,l=dx*dx+dy*dy,m=0,k=-1,i,d,t,ex,ey;
+      for(i=a+1;i<b;i++){
+        ex=p[i][0]-ax;ey=p[i][1]-ay;
+        if(l){t=(ex*dx+ey*dy)/l;t=t<0?0:t>1?1:t;ex-=t*dx;ey-=t*dy}
+        d=ex*ex+ey*ey;if(d>m){m=d;k=i}
+      }
+      return{a:a,b:b,k:k,d:m};
+    }
+    keep=new Uint8Array(n);keep[0]=1;keep[n-1]=1;seg=[dev(0,n-1)];
+    while(cnt<N&&seg.length){
+      bi=0;for(i=1;i<seg.length;i++)if(seg[i].d>seg[bi].d)bi=i;
+      s=seg.splice(bi,1)[0];if(s.k<0)break;
+      keep[s.k]=1;cnt++;
+      if(s.k-s.a>1)seg.push(dev(s.a,s.k));
+      if(s.b-s.k>1)seg.push(dev(s.k,s.b));
+    }
+    return p.filter(function(q,i){return keep[i]});
+  }
+  // Geometria (Polygon/MultiPolygon) → anéis externos em coordenadas de tela, centrados na origem e cabendo num quadrado S x S.
+  // Descarta ilhotas e guarda ~N pontos no total (os mais importantes de cada anel, em proporção ao tamanho do anel).
+  function jgForma(g,S,N){
+    var an=[],rs=[],mx=0,x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,soma=0;
+    N=N||260;
+    if(g.type==="Polygon")an.push(g.coordinates[0]);
+    else if(g.type==="MultiPolygon")g.coordinates.forEach(function(p){an.push(p[0])});
+    an.forEach(function(a){
+      if(!a||a.length<4)return;
+      var st=Math.max(1,Math.ceil(a.length/2500)),r=[],ax0=1e9,ax1=-1e9,ay0=1e9,ay1=-1e9,q,i; /* antes do refino, amostra uniforme de até 2500 pontos (para anéis enormes) */
+      for(i=0;i<a.length;i+=st){q=a[i];r.push(q);if(q[0]<ax0)ax0=q[0];if(q[0]>ax1)ax1=q[0];if(q[1]<ay0)ay0=q[1];if(q[1]>ay1)ay1=q[1]}
+      var ar=(ax1-ax0)*(ay1-ay0);
+      if(r.length>2){rs.push({r:r,ar:ar,b:[ax0,ay0,ax1,ay1]});if(ar>mx)mx=ar}
+    });
+    rs=rs.filter(function(o){return o.ar>=mx*.03});
+    if(!rs.length)return null;
+    rs.forEach(function(o){
+      x0=Math.min(x0,o.b[0]);y0=Math.min(y0,o.b[1]);x1=Math.max(x1,o.b[2]);y1=Math.max(y1,o.b[3]);
+      o.dg=Math.sqrt(Math.pow(o.b[2]-o.b[0],2)+Math.pow(o.b[3]-o.b[1],2));soma+=o.dg;
+    });
+    var geo=y0>=-90&&y1<=90&&x0>=-180&&x1<=180,k=geo?Math.cos((y0+y1)/2*Math.PI/180):1,w=(x1-x0)*k,h=y1-y0;
+    if(!(Math.max(w,h)>0))return null;
+    var e=S/Math.max(w,h);
+    return rs.map(function(o){
+      var pts=o.r.map(function(q){return[((q[0]-x0)*k-w/2)*e,((y1-q[1])-h/2)*e]});
+      return jgSimplifica(pts,Math.max(12,Math.round(N*o.dg/soma)));
+    });
+  }
+  function jgDesenhaForma(ctx,f,cor){
+    ctx.beginPath();
+    f.forEach(function(a){a.forEach(function(p,i){if(i)ctx.lineTo(p[0],p[1]);else ctx.moveTo(p[0],p[1])});ctx.closePath()});
+    ctx.fillStyle=cor;ctx.fill();ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=1.2;ctx.lineJoin="round";ctx.stroke();
+  }
+  // Sorteia o personagem: sempre um estado brasileiro dos zips do repositório; as feições das camadas do mapa (polígonos, círculos, linhas, pontos…) nunca viram personagem. cb(forma) pode nem ser chamado (offline): o jogo segue com uma bolinha.
+  function jgSorteia(cb,S){
+    if(typeof shp==="undefined"||!window.fetch)return;
+    var ufs=Object.keys(UFS),uf=ufs[Math.floor(Math.random()*ufs.length)];
+    if(jgUF[uf]){cb(jgUF[uf]);return}
+    fetch(ZIPS_BASE+"estados/"+uf+"_UF_2025.zip").then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(function(b){return shp(b)}).then(function(gj){
+      var g=Array.isArray(gj)?gj[0]:gj,f=g&&g.features&&g.features.filter(jgPoligono)[0],s=f&&jgForma(f.geometry,S);
+      if(s){jgUF[uf]=s;cb(s)}
+    }).catch(function(e){console.error(e)});
+  }
+  function abrirSigBird(){
+    if(jogoAberto)return;
+    var COLS=14,LIN=20,C=18,W=COLS*C,H=LIN*C,CHAVE="mapinha:sigbird-recorde",dpr=window.devicePixelRatio||1;
+    var S=42,R=13,BX=64,PX=2*C,GAP=7,ESP=9*C,BARRA=JG_FORMAS[0].m[1].length;
+    var cs=getComputedStyle(document.documentElement);
+    var corFundo=(cs.getPropertyValue("--bg-campo")||"").trim()||"#f4f4f4",corLinha=(cs.getPropertyValue("--linha")||"").trim()||"#222",corTinta=(cs.getPropertyValue("--tinta")||"").trim()||"#111";
+    var ant=document.activeElement;
+
+    /* ---- janela (a mesma do SitJr) ---- */
+    var ov=document.createElement("div");
+    ov.id="jogo-ov";ov.style.cssText="position:fixed;inset:0;z-index:7100;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:20px;touch-action:none;-webkit-user-select:none;user-select:none";
+    var box=document.createElement("div");
+    box.className="dlg-box";box.style.cssText="max-width:340px;outline:none";box.tabIndex=-1;
+    box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-label","SigBird.");
+    var tit=document.createElement("h2");tit.style.cssText="font-size:17px;margin:0 0 12px";
+    /* "SigBird.": cada letra com a cor de uma peça; nos temas escuros, tons mais claros para o roxo e o azul */
+    var tm=document.documentElement.getAttribute("data-tema"),esc=!!tm&&tm!=="claro";
+    [3,0,2,5,4,3,0,2].forEach(function(n,i){
+      var cor=JG_FORMAS[n].c,sp=document.createElement("span");
+      if(esc&&cor==="#a63cc4")cor="#cf79ea";else if(esc&&cor==="#1f2fe0")cor="#6b79ff";
+      sp.textContent="SigBird."[i];sp.style.color=cor;tit.appendChild(sp);
+    });
+    var tx=document.createTextNode("");tit.appendChild(tx);
+    var corpo=document.createElement("div");corpo.style.cssText="display:flex;justify-content:center;margin:0 0 14px";
+    var cv=document.createElement("canvas");cv.width=W*dpr;cv.height=H*dpr;cv.style.cssText="width:"+W+"px;height:"+H+"px;border:2px solid "+corLinha+";background:"+corFundo+";flex:none;touch-action:none";
+    cv.setAttribute("aria-hidden","true");
+    corpo.appendChild(cv);
+    var bt=document.createElement("div");bt.className="dlg-bts";
+    var fe=document.createElement("button");fe.type="button";fe.className="mini ok";fe.textContent="Fechar";fe.tabIndex=-1;
+    bt.appendChild(fe);box.appendChild(tit);box.appendChild(corpo);box.appendChild(bt);ov.appendChild(box);document.body.appendChild(ov);
+    var g=cv.getContext("2d");g.scale(dpr,dpr);
+
+    /* ---- estado: 0 = esperando o primeiro toque, 1 = jogando, 2 = fim. Cada par de canos ultrapassado vale 1 ponto. ---- */
+    var estado,y,vy,canos,pontos,vel,topoAnt,cor,forma,gen=0,tFim=0,raf=0,ult=0,recorde=0,fechado=false;
+    try{recorde=parseInt(localStorage.getItem(CHAVE),10)||0}catch(e){}
+    function titulo(){tx.nodeValue=": "+pontos+(pontos===1?" ponto":" pontos")+" [recorde: "+Math.max(recorde,pontos)+"]"}
+    function salvaRecorde(){if(pontos>recorde){recorde=pontos;try{localStorage.setItem(CHAVE,String(recorde))}catch(e){}}}
+    function novoCano(x){
+      /* Altura do vão: sorteada entre todas as posições possíveis, sempre com um salto de pelo menos 3 linhas (54 px) em relação ao vão anterior.
+         Antes era um passeio de -5 a +5 linhas a partir do anterior, que tendia a ficar perto dele e das bordas. */
+      var MIN=2,MAX=LIN-GAP-2,op=[],t;
+      for(t=MIN;t<=MAX;t++)if(Math.abs(t-topoAnt)>=3)op.push(t);
+      if(op.length)topoAnt=op[Math.floor(Math.random()*op.length)];
+      canos.push({x:x,top:topoAnt,p:false,k:Math.floor(Math.random()*JG_FORMAS.length)});
+    }
+    function novo(){
+      y=H/2;vy=0;canos=[];pontos=0;vel=80;topoAnt=7;estado=0;ult=0;forma=null;
+      cor=JG_FORMAS[Math.floor(Math.random()*JG_FORMAS.length)].c;
+      var g0=++gen;
+      jgSorteia(function(s){if(!fechado&&g0===gen){forma=s;desenha()}},S);
+      titulo();desenha();
+      if(!raf)raf=requestAnimationFrame(quadro);
+    }
+    function fim(){estado=2;tFim=Date.now();salvaRecorde();titulo();cancelAnimationFrame(raf);raf=0;desenha()}
+    function pula(){
+      if(estado===2){if(Date.now()-tFim>600)novo();return}
+      if(estado===0){estado=1;novoCano(W+10)}
+      vy=-280;
+    }
+    function bate(){
+      var i,p;
+      for(i=0;i<canos.length;i++){
+        p=canos[i];
+        if(BX+R>p.x&&BX-R<p.x+PX&&(y-R<p.top*C||y+R>(p.top+GAP)*C))return true;
+      }
+      return false;
+    }
+    /* Velocidade: 80 + 2 por ponto até 20 pontos (120). Depois dos 20, a cada 10 pontos (30, 40, 50…) soma 5% da velocidade atual,
+       mas aos poucos: o aumento vai entrando ao longo dos 3 obstáculos seguintes (contando a fração do obstáculo que está chegando), sem salto. */
+    function progresso(){
+      var i,q=null,f;
+      for(i=0;i<canos.length;i++)if(!canos[i].p){q=canos[i];break}
+      if(!q)return pontos;
+      f=1-(q.x+PX/2-BX)/ESP;
+      return pontos+(f<0?0:f>1?1:f);
+    }
+    function velocidade(){
+      var v=80+2*Math.min(pontos,20),n=progresso(),t;
+      for(t=30;t<=n;t+=10)v*=1+.05*Math.min(1,(n-t)/3);
+      return v;
+    }
+    function quadro(t){
+      raf=requestAnimationFrame(quadro);
+      if(!ult)ult=t;var dt=Math.min((t-ult)/1000,.05);ult=t;
+      if(estado===0)y=H/2+Math.sin(t/220)*5;
+      else if(estado===1){
+        vy=Math.min(vy+900*dt,520);y+=vy*dt;
+        if(y<R){y=R;if(vy<0)vy=0}
+        vel=velocidade();
+        canos.forEach(function(p){
+          p.x-=vel*dt;
+          if(!p.p&&p.x+PX/2<BX){p.p=true;pontos++;salvaRecorde();titulo()}
+        });
+        while(canos.length&&canos[0].x<-PX)canos.shift();
+        if(!canos.length||canos[canos.length-1].x<W-ESP)novoCano(W+10);
+        if(y+R>=H||bate()){fim();return}
+      }
+      desenha();
+    }
+
+    /* ---- desenho ---- */
+    function faixa(a,b,cy){
+      g.fillStyle="rgba(0,0,0,.6)";g.fillRect(0,cy-34,W,68);
+      g.fillStyle="#fff";g.textAlign="center";g.font="bold 20px sans-serif";g.fillText(a,W/2,cy-4);
+      g.font="13px sans-serif";g.fillText(b,W/2,cy+18);
+    }
+    function desenha(){
+      g.clearRect(0,0,W,H);
+      canos.forEach(function(p){
+        var x=Math.round(p.x)/C,r,d,c;
+        if(p.x>W||p.x<-PX)return;
+        for(r=0;r<LIN;r++){
+          if(r>=p.top&&r<p.top+GAP)continue;
+          d=r<p.top?p.top-1-r:r-p.top-GAP; /* barras de 4 células contadas a partir da borda do vão: a peça I em pé */
+          c=JG_FORMAS[(Math.floor(d/BARRA)+p.k)%JG_FORMAS.length].c;
+          jgCelula(g,x,r,C,c);jgCelula(g,x+1,r,C,c);
+        }
+      });
+      if(estado===0)faixa("Toque para pular","Passe entre as barras",H*.75);
+      else if(estado===2)faixa("Fim de jogo","Toque para jogar de novo",H/2);
+      g.save();g.translate(BX,y);g.rotate(Math.max(-.35,Math.min(.5,vy/700)));
+      if(forma)jgDesenhaForma(g,forma,cor);
+      else{g.beginPath();g.arc(0,0,S/2,0,7);g.fillStyle=cor;g.fill();g.strokeStyle="rgba(0,0,0,.55)";g.lineWidth=1.5;g.stroke()}
+      g.restore();
+      if(estado>0){
+        g.textAlign="center";g.font="bold 28px sans-serif";g.lineWidth=4;g.strokeStyle=corFundo;g.strokeText(pontos,W/2,40);g.fillStyle=corTinta;g.fillText(pontos,W/2,40);
+      }
+    }
+
+    /* ---- entrada e saída: um toque em qualquer lugar pula (ou recomeça); só o botão Fechar sai ---- */
+    function fechar(){
+      fechado=true;salvaRecorde();cancelAnimationFrame(raf);raf=0;
+      document.removeEventListener("keydown",tecla,true);
+      if(ov.parentNode)ov.parentNode.removeChild(ov);jogoAberto=null;
+      if(ant&&ant.focus){try{ant.focus()}catch(x){}}
+    }
+    function tecla(e){
+      var k=e.key;
+      if(k==="Escape")fechar();
+      else if(k===" "||k==="Spacebar"||k==="ArrowUp"||k==="Enter"){if(!e.repeat)pula()}
+      else if(k!=="Tab")return;
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+    ov.addEventListener("pointerdown",function(e){if(e.target===fe)return;e.preventDefault();pula()});
+    fe.addEventListener("click",fechar);
+    document.addEventListener("keydown",tecla,true);
+    jogoAberto={fechar:fechar};
+    novo();
+    try{box.focus({preventScroll:true})}catch(x){box.focus()}
+  }
+  // Nos aparelhos de toque o ovo de Páscoa é o SigBird; nos demais, o SitJr (Tetris).
+  function abrirJogo(){if(matchMedia("(pointer:coarse)").matches)abrirSigBird();else abrirTetris()}
   /* ---- Ajuda > Sobre o projeto ---- */
   function abrirSobre(){
     var ov=byId("dlg"),box=h("div","dlg-box dlg-sobre"),ant=document.activeElement;
     var cit="SANTOS, Hélder Rocha dos; OLIVEIRA, Gabriel Cavalcante Soares. SigJr.: sistema de informação geográfica para navegador. Maceió: Instituto de Geografia, Desenvolvimento e Meio Ambiente, Universidade Federal de Alagoas, 2026.";
     box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
-    box.innerHTML='<h2>Sobre o SigJr.</h2>'
+    box.innerHTML='<div class="sobre-cab"><h2>Sobre o SigJr.</h2><button type="button" class="sobre-x" aria-label="Fechar" title="Fechar">&times;</button></div><div class="sobre-corpo">'
       +'<p>Projeto desenvolvido por alunos do <b>IGDEMA/UFAL</b> (Instituto de Geografia, Desenvolvimento e Meio Ambiente da Universidade Federal de Alagoas).</p>'
       +'<h3>Autores</h3><ul><li>Hélder Rocha dos Santos &ndash; <a href="mailto:helder.santos@igdema.ufal.br">helder.santos@igdema.ufal.br</a></li>'
       +'<li>Gabriel Cavalcante Soares Oliveira &ndash; <a href="mailto:gabriel.soares@igdema.ufal.br">gabriel.soares@igdema.ufal.br</a></li></ul>'
@@ -5792,22 +6198,34 @@ const POINT_ANCHOR_TO_DIRECTION = {
       +'<h3>Tecnologias</h3><p>HTML, CSS e JavaScript, com as bibliotecas Leaflet 1.9.4, Leaflet.draw 1.0.4, Turf.js 6.5.0, GeographicLib 2.0.0, georaster 1.6.0, georaster-layer-for-leaflet 3.10.0, JSZip 3.10.1, shp.js 6.2.0 e sql.js 1.10.3. Fonte Atkinson Hyperlegible.</p>'
       +'<h3>Malhas do mundo</h3><p>Os limites dos países (escala 1:10 milhões) vêm do <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>, em domínio público.</p>'
       +'<h3>Créditos dos mapas de fundo</h3><p>Os mapas de fundo vêm de serviços de terceiros, carregados pela internet, e seguem os termos de uso de cada provedor.</p>'
-      +'<ul><li><b>OpenStreetMap</b>: © contribuidores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, com dados sob a licença ODbL. Estilos: Humanitário (HOT) e França (nomes locais), com hospedagem da OSM França; Ciclismo (CyclOSM); Transporte público (ÖPNVKarte, memomaps.de); Topográfico (OpenTopoMap), com dados SRTM e estilo © OpenTopoMap (CC-BY-SA).</li>'
-      +'<li><b>CARTO</b> (Claro e Escuro): © contribuidores do OpenStreetMap © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>.</li>'
+      +'<ul><li><b>OpenStreetMap</b>: © contribuidores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, com dados sob a licença ODbL. Estilos: Humanitário (HOT) e França (nomes locais), com hospedagem da OSM França; Ciclismo (CyclOSM); Topográfico (OpenTopoMap), com dados SRTM e estilo © OpenTopoMap (CC-BY-SA).</li>'
+      +(typeof CARTO_KEY!=="undefined"&&CARTO_KEY?'<li><b>CARTO</b> (Claro e Escuro): © contribuidores do OpenStreetMap © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>.</li>':'')
       +'<li><b>Esri</b> (satélite, satélite com nomes, Clarity, ruas, topográfico, cinza claro e cinza escuro): Esri, Maxar, Earthstar Geographics e a comunidade GIS.</li>'
       +'<li><b>Esri National Geographic</b>: National Geographic, Esri, Garmin, HERE, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC.</li>'
-      +'<li><b>Sentinel-2 (EOX)</b>, de 2018 a 2021: Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados).</li></ul>'
+      +'<li><b>Sentinel-2 (EOX)</b>, de 2018 a 2021 e 2024: Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados).</li>'+'</ul>'
       +'<h3>Inspiração</h3><p>O SigJr. foi inspirado no <a href="https://qgis.org" target="_blank" rel="noopener">QGIS</a>, software livre de SIG. É um projeto independente, sem vínculo com o QGIS.ORG.</p>'
       +'<h3>Licença e como citar</h3><p>Os direitos do SigJr. pertencem aos seus autores. As bibliotecas acima mantêm as próprias licenças de código aberto.</p>'
       +'<p id="sobre-cit" class="sobre-cit"></p>'
-      +'<h3>Contato e sugestões</h3><p>Encontrou um erro ou tem uma ideia? Escreva para os autores pelos e-mails acima.</p>';
+      +'<h3>Contato e sugestões</h3><p>Encontrou um erro ou tem uma ideia? Escreva para os autores pelos e-mails acima.</p></div>';
     byId("dlg").hidden=true;
     box.querySelector("#sobre-cit").textContent=cit;
-    var bt=h("div","dlg-bts"),cp=h("button","mini","Copiar citação"),fe=h("button","mini ok","Fechar");
-    cp.type="button";fe.type="button";bt.appendChild(cp);bt.appendChild(fe);box.appendChild(bt);
+    // 5 toques seguidos no título (aparelhos de toque) abrem o SigBird
+    var tqN=0,tqT=0,tqH=box.querySelector(".sobre-cab h2");
+    tqH.style.cssText+=";touch-action:manipulation;-webkit-user-select:none;user-select:none";
+    tqH.addEventListener("click",function(){
+      if(jogoAberto||!matchMedia("(pointer:coarse)").matches)return;
+      var agora=Date.now();tqN=(agora-tqT<900)?tqN+1:1;tqT=agora;
+      if(tqN>=5){tqN=0;abrirJogo()}
+    });
+    var bt=h("div","dlg-bts"),cp=h("button","mini","Copiar citação"),fe=box.querySelector(".sobre-x");   // o "Fechar" agora é o × do cabeçalho fixo
+    cp.type="button";bt.appendChild(cp);box.querySelector(".sobre-corpo").appendChild(bt);
     ov.innerHTML="";ov.appendChild(box);ov.hidden=false;
-    function fechar(){ov.hidden=true;ov.innerHTML="";document.removeEventListener("keydown",tecla,true);ov.onclick=null;if(ant&&ant.focus){try{ant.focus()}catch(x){}}}
-    function tecla(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fechar()}}
+    function fechar(){if(jogoAberto)jogoAberto.fechar();ov.hidden=true;ov.innerHTML="";document.removeEventListener("keydown",tecla,true);ov.onclick=null;if(ant&&ant.focus){try{ant.focus()}catch(x){}}}
+    function tecla(e){
+      if(jogoAberto)return; /* com o SitJr aberto, as teclas são dele */
+      if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fechar()}
+      else if(String(e.key).toLowerCase()==="t"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){e.preventDefault();e.stopPropagation();abrirJogo()}
+    }
     cp.addEventListener("click",function(){
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cit).then(function(){aviso("Citação copiada.")},function(){aviso("Não foi possível copiar. Selecione o texto da citação.")});
       else aviso("Não foi possível copiar. Selecione o texto da citação.");
@@ -5815,9 +6233,9 @@ const POINT_ANCHOR_TO_DIRECTION = {
     fe.addEventListener("click",fechar);
     ov.onclick=function(e){if(e.target===ov)fechar()};
     document.addEventListener("keydown",tecla,true);
-    // O foco vai para o "Fechar", que fica no fim da caixa rolável: sem preventScroll o navegador rolava até lá e o texto abria pelo final.
+    // O foco vai para o × do cabeçalho (fixo, fora da parte rolável): o texto abre pelo começo.
     try{fe.focus({preventScroll:true})}catch(x){fe.focus()}
-    box.scrollTop=0;
+    box.querySelector(".sobre-corpo").scrollTop=0;
   }
   // Barra de menu: lista de grupos; novos menus entram só acrescentando itens aqui.
   // Exemplos desenhados (antes → depois) mostrados ao passar o mouse nos itens do menu Vetor.
@@ -5870,7 +6288,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       {r:"Pan",f:fazerPan},{r:"Ver tudo",f:verTudo},
       {r:"Vista anterior",f:function(){irVista(-1)},off:function(){return viewHistory.index<=0}},
       {r:"Próxima vista",f:function(){irVista(1)},off:function(){return viewHistory.index>=viewHistory.stack.length-1}},
-      "-",{r:function(){return (coordsOn?"\u2713 ":"\u2003 ")+"Coordenadas"},f:alternaCoords}]},
+      "-",{r:"Coordenadas",f:alternaCoords,on:function(){return coordsOn}}]},
     {n:"Desenhar feições",it:[
       {r:"Ponto",f:function(){iniciarDesenho("ponto")}},{r:"Linha",f:function(){iniciarDesenho("linha")}},{r:"Polígono",f:function(){iniciarDesenho("poligono")}},
       "-",{r:"Círculo",f:function(){iniciarDesenho("circulo")}},{r:"Retângulo",f:function(){iniciarDesenho("retangulo")}},{r:"Elipse",f:function(){iniciarDesenho("elipse")}}]},
@@ -5881,7 +6299,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       "-",{r:"Eliminar polígonos selecionados…",f:runEliminateSelected,ex:"eliminar"},{r:"Limpar geometria…",f:runLimparGeometria,ex:"limpar"}]},
     {n:"Pacote",it:[{r:"Exportar…",f:function(){PAC.exportar()}},{r:"Importar…",f:function(){PAC.importar()}}]},
     {n:"Tema",it:(window.gisTema?window.gisTema.lista:["claro"]).map(function(k){
-      return {r:function(){return (window.gisTema&&window.gisTema.get()===k?"\u2713 ":"\u2003 ")+window.gisTema.nome(k)},f:function(){window.gisTema.set(k)}};
+      return {r:window.gisTema?window.gisTema.nome(k):k,on:function(){return !!window.gisTema&&window.gisTema.get()===k},f:function(){window.gisTema.set(k)}};
     })},
     {n:"Ajuda",it:[{r:"Tutorial do mapa",f:abrirTutorialMapa},"-",{r:"Sobre o projeto",f:abrirSobre}]}
   ];
@@ -5917,6 +6335,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
           if(it==="-"){drop.appendChild(h("div","mb-sep"));return}
           if(it.sec){drop.appendChild(h("div","mb-sec",it.sec));return}
           var x=h("button",null,typeof it.r==="function"?it.r():it.r);x.type="button";x.disabled=!!(it.off&&it.off());
+          if(it.on){var lig=!!it.on();x.classList.toggle("ativo",lig);x.setAttribute("aria-pressed",lig?"true":"false")}
           x.addEventListener("click",function(){fechar();it.f()});
           if(it.ex){
             x.addEventListener("mouseenter",function(){mostrarTip(x,it.ex)});
@@ -6745,14 +7164,16 @@ const POINT_ANCHOR_TO_DIRECTION = {
        zips/mundo/ne_10m_admin_0_countries_lakes.zip (o mesmo, com o vazio dos Grandes Lagos) */
   var ZIPS_BASE="zips/";
   var UFS={AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins"};
-  var OPCOES={
+  // CARTO (Claro/Escuro) exige chave gratuita desde 25/09/2026: peça em https://carto.com/basemaps/apikey e cole aqui. Em branco, essas duas opções não aparecem.
+var CARTO_KEY="";
+var OPCOES={
     brasil:{rot:"Brasil",sub:[["sem","Sem estados"],["com","Com estados"]]},
     regioes:{rot:"Grandes regiões"},
     estados:{rot:"Estados",sub:[["sem","Sem municípios"],["com","Com municípios"]]},
     mundo:{rot:"Países do mundo",sub:[["sem","Países inteiros"],["lagos","Países sem as áreas de lagos"]]},
-    osm:{rot:"OpenStreetMap",fundo:true,vars:["osm","osm-hot","osm-topo","osm-cyclo","osm-fr","osm-transp","osm-claro","osm-escuro"]},
+    osm:{rot:"OpenStreetMap",fundo:true,vars:["osm","osm-hot","osm-topo","osm-cyclo","osm-fr"].concat(CARTO_KEY?["osm-claro","osm-escuro"]:[])},
     esri:{rot:"Esri (satélite e mapas)",fundo:true,vars:["esri","esri-rotulos","esri-clarity","esri-ruas","esri-topo","esri-natgeo","esri-claro","esri-escuro"]},
-    eox:{rot:"Satélite — Sentinel-2 (EOX)",fundo:true,vars:["eox","eox2020","eox2019","eox2018"]},
+    eox:{rot:"Satélite — Sentinel-2 (EOX)",fundo:true,vars:["eox2024","eox","eox2020","eox2019","eox2018"]},
     arquivo:{rot:"Arquivo do meu computador (.zip, .kml, .csv, .txt, .xlsx, .ods, .gpkg, .tif)"}
   };
   var GRUPOS_ADD=[["Malhas do IBGE",["brasil","regioes","estados"]],["Malhas do mundo (Natural Earth)",["mundo"]],["Mapas virtuais (mapa de fundo)",["osm","esri","eox"]],["Do meu computador",["arquivo"]]];
@@ -6766,9 +7187,6 @@ const POINT_ANCHOR_TO_DIRECTION = {
     "osm-topo":{nome:"OpenStreetMap — Topográfico (OpenTopoMap)",u:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",a:A_OSM+", SRTM | estilo © OpenTopoMap (CC-BY-SA)",m:17,s:"abc"},
     "osm-cyclo":{nome:"OpenStreetMap — Ciclismo (CyclOSM)",u:"https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png",a:A_OSM+", estilo CyclOSM",m:19,s:"abc"},
     "osm-fr":{nome:"OpenStreetMap — França (nomes locais)",u:"https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",a:A_OSM+", hospedagem OSM França",m:19,s:"abc"},
-    "osm-transp":{nome:"OpenStreetMap — Transporte público (ÖPNV)",u:"https://tileserver.memomaps.de/tilegen/{z}/{x}/{y}.png",a:A_OSM+", estilo ÖPNVKarte (memomaps.de)",m:18},
-    "osm-claro":{nome:"OpenStreetMap — Claro (CARTO Positron)",u:"https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",a:A_CARTO,m:19,s:"abcd"},
-    "osm-escuro":{nome:"OpenStreetMap — Escuro (CARTO Dark Matter)",u:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",a:A_CARTO,m:19,s:"abcd"},
     "esri":{nome:"Esri — Satélite (World Imagery)",u:esriU("World_Imagery"),a:A_ESRI,m:19},
     "esri-rotulos":{nome:"Esri — Satélite com nomes de lugares",u:esriU("World_Imagery"),a:A_ESRI,m:19,o:esriU("Reference/World_Boundaries_and_Places")},
     "esri-clarity":{nome:"Esri — Satélite Clarity (alta nitidez)",u:"https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",a:A_ESRI,m:18},
@@ -6777,11 +7195,16 @@ const POINT_ANCHOR_TO_DIRECTION = {
     "esri-natgeo":{nome:"Esri — National Geographic",u:esriU("NatGeo_World_Map"),a:"National Geographic, Esri, Garmin, HERE, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, iPC",m:16},
     "esri-claro":{nome:"Esri — Cinza claro",u:esriU("Canvas/World_Light_Gray_Base"),a:A_ESRI,m:16},
     "esri-escuro":{nome:"Esri — Cinza escuro",u:esriU("Canvas/World_Dark_Gray_Base"),a:A_ESRI,m:16},
+    "eox2024":{nome:"Sentinel-2 (EOX) — 2024",u:eoxU(2024),a:"Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados, 2024)",m:14},
     "eox":{nome:"Sentinel-2 (EOX) — 2021",u:eoxU(2021),a:"Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados, 2021)",m:14},
     "eox2020":{nome:"Sentinel-2 (EOX) — 2020",u:eoxU(2020),a:"Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados, 2020)",m:14},
     "eox2019":{nome:"Sentinel-2 (EOX) — 2019",u:eoxU(2019),a:"Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados, 2019)",m:14},
     "eox2018":{nome:"Sentinel-2 (EOX) — 2018",u:eoxU(2018),a:"Sentinel-2 cloudless © EOX IT Services GmbH (dados Copernicus Sentinel modificados, 2018)",m:14}
   };
+  if(CARTO_KEY){
+    FUNDOS["osm-claro"]={nome:"OpenStreetMap — Claro (CARTO Positron)",u:"https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key="+encodeURIComponent(CARTO_KEY),a:A_CARTO,m:19};
+    FUNDOS["osm-escuro"]={nome:"OpenStreetMap — Escuro (CARTO Dark Matter)",u:"https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key="+encodeURIComponent(CARTO_KEY),a:A_CARTO,m:19};
+  }
   // Mapa de fundo: um só por vez, sempre abaixo de todas as camadas. fundo = {k, visible} ou null.
   var fundo=null,fundoLeaf=null;
   function aplicarFundo(f){
@@ -7474,7 +7897,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
   // Feições (de camadas visíveis) sob o ponto clicado: pontos primeiro, depois linhas, depois polígonos; dentro de cada grupo, a camada de cima primeiro.
   function feicoesNoPonto(ll){
     var pt=turf.point([ll.lng,ll.lat]);
-    var tol=map.distance(ll,map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([10,0])));
+    var tol=map.distance(ll,map.containerPointToLatLng(map.latLngToContainerPoint(ll).add([TQ.tol(10,24),0])));
     var hits=[],seq=0,i;
     for(i=camadas.length-1;i>=0;i--){
       var c=camadas[i];if(!c.visible||c.isRaster)continue;
@@ -7535,7 +7958,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       painel([["Distância",fmtDist(total(pts))]]);
     }
     function parar(){
-      fim=true;map.off("click",aoClicar).off("mousemove",aoMover);document.removeEventListener("keydown",aoTecla,true);
+      fim=true;TQ.acao&&TQ.acao(null);map.off("click",aoClicar).off("mousemove",aoMover);document.removeEventListener("keydown",aoTecla,true);
       if(map.doubleClickZoom)map.doubleClickZoom.enable();
       elastico.setLatLngs([]);byId("b-regua").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
     }
@@ -7552,13 +7975,13 @@ const POINT_ANCHOR_TO_DIRECTION = {
     function cancelar(){limparRegua();res.classList.remove("show");parar()}
     function aoClicar(e){
       if(fim)return;var ll=e.latlng;
-      if(pts.length>=3&&px(ll,pts[0])<=16)return terminar(true);
-      if(pts.length>=2&&px(ll,pts[pts.length-1])<=12)return terminar(false);
+      if(pts.length>=3&&px(ll,pts[0])<=TQ.tol(16,32))return terminar(true);
+      if(pts.length>=2&&px(ll,pts[pts.length-1])<=TQ.tol(12,28))return terminar(false);
       ponto(ll);
     }
     function aoMover(e){
       if(!pts.length)return;
-      var perto=pts.length>=3&&px(e.latlng,pts[0])<=16;
+      var perto=pts.length>=3&&px(e.latlng,pts[0])<=TQ.tol(16,32);
       elastico.setLatLngs([pts[pts.length-1],perto?pts[0]:e.latlng]);
       painel([["Distância",fmtDist(total(pts)+geodDist(pts[pts.length-1],e.latlng))]]);
     }
@@ -7570,6 +7993,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     if(map.doubleClickZoom)map.doubleClickZoom.disable();
     map.getContainer().style.cursor="crosshair";
     painelRegua('<div class="rr-dica">Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.</div>');
+    TQ.acao&&TQ.acao({mira:1,cancela:function(){TQ.tecla("Escape")},conclui:function(){if(pts.length<2){TQ.aviso("Marque pelo menos 2 pontos para concluir.");return}terminar(false)},fecha:function(){if(pts.length<3){TQ.aviso("Marque pelo menos 3 pontos para fechar o polígono.");return}terminar(true)},desfaz:function(){if(fim||!pts.length)return;var ls=grp.getLayers(),m=ls.filter(function(x){return x instanceof L.CircleMarker}).pop(),t=ls.filter(function(x){return x instanceof L.Tooltip}).pop();pts.pop();if(m)grp.removeLayer(m);if(pts.length&&t)grp.removeLayer(t);halo.setLatLngs(pts);linha.setLatLngs(pts);elastico.setLatLngs([]);if(pts.length)painel([["Distância",fmtDist(total(pts))]]);else painelRegua('<div class="rr-dica">Clique no mapa para marcar os pontos.</div>')}});
     return{disable:function(){if(!fim)cancelar()}};
   }
 
@@ -7599,7 +8023,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       var hits=feicoesNoPonto(e.latlng),pp=map.latLngToContainerPoint(e.latlng),idx=0;
       grp.clearLayers();
       if(!hits.length){ult=null;painelRegua('<div class="rr-dica">Nenhuma feição neste ponto. Clique sobre uma feição de uma camada visível.</div>');return}
-      if(ult&&hits.length>1&&ult.n===hits.length&&ult.pt.distanceTo(pp)<=6)idx=(ult.i+1)%hits.length; // mesmo lugar: alterna entre as sobrepostas
+      if(ult&&hits.length>1&&ult.n===hits.length&&ult.pt.distanceTo(pp)<=TQ.tol(6,18))idx=(ult.i+1)%hits.length; // mesmo lugar: alterna entre as sobrepostas
       ult={pt:pp,n:hits.length,i:idx};
       var x=hits[idx],m=null;
       try{m=medirFeicao(x.f)}catch(err){console.error(err)}
@@ -7609,7 +8033,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
         linhasRegua(m.rows));
     }
     function parar(){
-      fim=true;map.off("click",aoClicar);document.removeEventListener("keydown",aoTecla,true);
+      fim=true;TQ.acao&&TQ.acao(null);map.off("click",aoClicar);document.removeEventListener("keydown",aoTecla,true);
       if(map.doubleClickZoom)map.doubleClickZoom.enable();
       byId("b-regua").classList.remove("active");medindo=null;map.getContainer().style.cursor="";
     }
@@ -7619,6 +8043,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     if(map.doubleClickZoom)map.doubleClickZoom.disable(); // cliques repetidos no mesmo lugar alternam feições, não dão zoom
     map.getContainer().style.cursor="crosshair";
     painelRegua(DICA);
+    TQ.acao&&TQ.acao({mira:1,cancela:function(){TQ.tecla("Escape")}});
     return{disable:function(){if(!fim)desligar()}};
   }
 
@@ -7985,7 +8410,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       ok.addEventListener("click",function(){var v=coletar();if(v)fechar(v)});
       ov.onclick=function(e){if(e.target===ov)fechar(null)};
       document.addEventListener("keydown",tecla,true);
-      var p=box.querySelector("input:not(:disabled),select");(p||ok).focus();
+      var p=box.querySelector("input:not(:disabled),select");(p&&p.tagName==="INPUT"&&TQ.toque.matches?ok:(p||ok)).focus();
     });
   }
   function tabRotulo(t){var l=h("label",null,t);l.style.fontWeight="700";return l}
@@ -8525,7 +8950,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     });
     ov.onclick=function(e){if(e.target===ov)fechar()};
     document.addEventListener("keydown",tecla,true);
-    ov.innerHTML="";ov.appendChild(box);ov.hidden=false;ta.focus();
+    ov.innerHTML="";ov.appendChild(box);ov.hidden=false;if(!TQ.toque.matches)ta.focus();
   }
 
   // Remover feição: apaga as feições selecionadas da camada ativa.
@@ -9117,8 +9542,51 @@ const POINT_ANCHOR_TO_DIRECTION = {
   var DICA_DESENHO={ponto:"Clique no mapa para colocar o ponto.",linha:"Clique para marcar os vértices; clique no último de novo para terminar. Ctrl+Z volta o último ponto.",
     poligono:"Clique para marcar os vértices; clique no primeiro para fechar. Ctrl+Z volta o último ponto.",circulo:"Clique no centro do círculo.",
     retangulo:"Clique e arraste para desenhar o retângulo.",elipse:"Clique no centro da elipse."};
+  /* ---------- Toque x arrasto no desenho (celular e tablet) ----------
+     O dedo que encosta no mapa ainda não disse se é um toque ou o começo de um arrasto. Por isso, no desenho, só vale como toque o
+     gesto de UM dedo que termina onde começou (até TAP_TOL px de diferença). Se o dedo andou, ou se havia dois dedos (pinça),
+     o gesto é movimento do mapa e não marca ponto, vértice ou canto. Segurar e arrastar também é movimento.
+     No computador (mouse) nada disso entra em ação. */
+  var TAP_TOL=10,gestoT={ativo:false,arrasto:false,x:0,y:0,fim:0},vigiaT=false;
+  function noToque(){return !!(window.TQ&&TQ.toque&&TQ.toque.matches)}
+  function vigiaToques(){
+    if(vigiaT||!noToque())return;vigiaT=true;
+    var o={capture:true,passive:true};
+    function dentro(e){return !!(map&&e.target&&map.getContainer().contains(e.target))}
+    document.addEventListener("touchstart",function(e){
+      if(!dentro(e))return;
+      if(e.touches.length>1){gestoT.arrasto=true;return}                       /* segundo dedo: pinça */
+      var t=e.touches[0];gestoT.ativo=true;gestoT.arrasto=false;gestoT.x=t.clientX;gestoT.y=t.clientY;
+    },o);
+    document.addEventListener("touchmove",function(e){
+      if(!gestoT.ativo)return;
+      if(e.touches.length>1){gestoT.arrasto=true;return}
+      var t=e.touches[0];if(Math.hypot(t.clientX-gestoT.x,t.clientY-gestoT.y)>TAP_TOL)gestoT.arrasto=true;
+    },o);
+    function fim(e){if(gestoT.ativo&&e.touches.length===0){gestoT.ativo=false;gestoT.fim=Date.now()}}
+    document.addEventListener("touchend",fim,o);
+    document.addEventListener("touchcancel",function(e){gestoT.arrasto=true;fim(e)},o);
+  }
+  // clique "de verdade" que o navegador gera logo depois de um toque (o "Marcar aqui" é sintético, isTrusted=false, e não entra)
+  function cliqueDeToque(e){var o=e&&e.originalEvent;return !!(o&&o.isTrusted&&noToque()&&Date.now()-gestoT.fim<1500)}
+  // true = vale como marcação; false = o gesto foi um arrasto/pinça e deve ser ignorado
+  function toqueValido(e){return !(cliqueDeToque(e)&&gestoT.arrasto)}
+  // Leaflet.Draw (linha e polígono) marca o vértice já no touchstart, antes de saber se o dedo vai arrastar. No toque o vértice
+  // passa a nascer só no clique de um toque válido; os eventos de mouse que o navegador gera depois do toque são ignorados.
+  function drawParaToque(h){
+    var md=h._onMouseDown,mu=h._onMouseUp;
+    h._onTouch=function(){};
+    h._onMouseDown=function(e){if(cliqueDeToque(e))return;return md.apply(this,arguments)};
+    h._onMouseUp=function(e){if(cliqueDeToque(e))return;return mu.apply(this,arguments)};
+    function clique(e){
+      if(!h.enabled()||!h._markers||!cliqueDeToque(e)||gestoT.arrasto)return;
+      var o=e.originalEvent;h._startPoint(o.clientX,o.clientY);h._endPoint(o.clientX,o.clientY,e);
+    }
+    map.on("click",clique);
+    return function(){map.off("click",clique)};
+  }
   function pararDesenho(){
-    var d=desenho;if(!d)return;desenho=null;
+    var d=desenho;if(!d)return;desenho=null;TQ.acao&&TQ.acao(null);
     try{if(d.h)d.h.disable()}catch(e){}
     if(d.limpa)d.limpa();
   }
@@ -9137,13 +9605,24 @@ const POINT_ANCHOR_TO_DIRECTION = {
     if(!map||!window.L||!L.Draw){aviso("As ferramentas de desenho não carregaram — verifique sua conexão.");return}
     pararRegua();pararZoom();pararSel();pararId();pararDesenho();
     var d={tipo:tipo};
+    var toque=noToque();if(toque)vigiaToques();
     if(tipo==="elipse")desenharElipse(d);
     else if(tipo==="circulo")desenharCirculo(d);
+    else if(tipo==="retangulo"&&toque)desenharRetangulo(d); /* no toque o arrasto é do mapa: o retângulo vira dois toques */
     else{
       var H={ponto:L.Draw.Marker,linha:L.Draw.Polyline,poligono:L.Draw.Polygon,retangulo:L.Draw.Rectangle}[tipo];
       d.h=new H(map,tipo==="ponto"?{}:{shapeOptions:{color:"#e6194b"},showArea:false});
+      if(toque){
+        if(tipo==="linha"||tipo==="poligono")d.limpa=drawParaToque(d.h);
+        else if(tipo==="ponto"){ /* o ponto também só vale com toque, não com arrasto */
+          var ot=d.h._onTouch,oc=d.h._onClick;
+          d.h._onTouch=function(e){if(!toqueValido(e))return;return ot.apply(this,arguments)};
+          d.h._onClick=function(e){if(e&&!toqueValido(e))return;return oc.apply(this,arguments)};
+        }
+      }
       desenho=d;d.h.enable();
     }
+    TQ.acao&&TQ.acao({mira:tipo!=="retangulo"||toque,cancela:function(){TQ.tecla("Escape")},desfaz:(tipo==="linha"||tipo==="poligono")?function(){TQ.tecla("z",{ctrlKey:true})}:null,conclui:(tipo==="linha"||tipo==="poligono")?function(){TQ.concluiDesenho(desenho)}:null});
     aviso(DICA_DESENHO[tipo]+" Esc cancela.");
   }
   // Elipse (o Leaflet.Draw não tem): 1º clique = centro, 2º = ponta do semieixo maior (define a rotação), 3º = semieixo menor.
@@ -9160,6 +9639,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       else if(pts.length===2)prev=L.geoJSON(elip(pts[0],pts[1],q),{style:{color:cor,dashArray:"6,4"},interactive:false}).addTo(map);
     }
     function clique(e){
+      if(!toqueValido(e))return; /* arrasto/pinça move o mapa e não marca ponto */
       pts.push([e.latlng.lng,e.latlng.lat]);
       if(pts.length===2)aviso("Clique para definir o semieixo menor.");
       if(pts.length<3)return;
@@ -9168,6 +9648,38 @@ const POINT_ANCHOR_TO_DIRECTION = {
     }
     d.limpa=function(){map.off("click",clique);map.off("mousemove",mover);tira();map.getContainer().style.cursor=""};
     map.on("click",clique);map.on("mousemove",mover);map.getContainer().style.cursor="crosshair";
+    desenho=d;
+  }
+  // Retângulo no toque (o do Leaflet.Draw trava o mapa e desenha no arrasto): 1º toque = um canto, 2º toque = o canto oposto.
+  // Arrastar o dedo move o mapa normalmente. Com a mira ligada, o "Marcar aqui" também serve.
+  function desenharRetangulo(d){
+    var a=null,cor="#e6194b",grupo=L.layerGroup().addTo(map),prev=null,
+        dcz=!!(map.doubleClickZoom&&map.doubleClickZoom.enabled());
+    function mover(e){
+      if(!a)return;
+      var b=L.latLngBounds(a,e.latlng);
+      if(!prev)prev=L.rectangle(b,{color:cor,weight:2,fillColor:cor,fillOpacity:.22,dashArray:"6,4",interactive:false}).addTo(grupo);
+      else prev.setBounds(b);
+    }
+    function clique(e){
+      if(!toqueValido(e))return; /* arrasto/pinça move o mapa e não marca canto */
+      if(!a){
+        a=e.latlng;
+        L.circleMarker(a,{radius:4,color:cor,weight:2,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(grupo);
+        aviso("Toque no canto oposto do retângulo. Esc cancela.");
+        return;
+      }
+      var p1=map.latLngToContainerPoint(a),p2=map.latLngToContainerPoint(e.latlng);
+      if(Math.abs(p1.x-p2.x)<4||Math.abs(p1.y-p2.y)<4){aviso("Toque num ponto mais afastado para definir o retângulo.");return}
+      var g=L.rectangle(L.latLngBounds(a,e.latlng)).toGeoJSON().geometry;
+      pararDesenho();colocarFeicao("retangulo",g);
+    }
+    d.limpa=function(){
+      map.off("click",clique);map.off("mousemove",mover);map.removeLayer(grupo);map.getContainer().style.cursor="";
+      if(dcz)setTimeout(function(){map.doubleClickZoom.enable()},350); // evita que o 2º toque rápido vire zoom
+    };
+    map.on("click",clique);map.on("mousemove",mover);map.getContainer().style.cursor="crosshair";
+    if(dcz)map.doubleClickZoom.disable();
     desenho=d;
   }
   // Círculo (o do Leaflet.Draw pede para arrastar): 1º clique = centro, 2º clique = ponto da borda (a distância até o centro é o raio).
@@ -9192,6 +9704,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       }
     }
     function clique(e){
+      if(!toqueValido(e))return; /* arrasto/pinça move o mapa e não marca ponto */
       var q=[e.latlng.lng,e.latlng.lat];
       if(!centro){
         centro=q;
@@ -9213,7 +9726,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
     desenho=d;
   }
   function concluirDesenho(e){
-    var d=desenho;desenho=null;
+    var d=desenho;desenho=null;TQ.acao&&TQ.acao(null);if(d.limpa)d.limpa();
     var l=e.layer,g=d.tipo==="circulo"
       ?turf.circle([l.getLatLng().lng,l.getLatLng().lat],l.getRadius()/1000,{steps:72,units:"kilometers"}).geometry
       :l.toGeoJSON().geometry;
@@ -9275,7 +9788,7 @@ const POINT_ANCHOR_TO_DIRECTION = {
       });
       ov.onclick=function(e){if(e.target===ov)fechar(null)};
       document.addEventListener("keydown",tecla,true);
-      (r1.checked?nome:sel).focus();
+      if(!TQ.toque.matches)(r1.checked?nome:sel).focus();
     });
   }
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&desenho){pararDesenho();aviso("Desenho cancelado.")}});
@@ -11753,19 +12266,8 @@ preparar();
 })();
 </script>
 <style id="mobile-vertical">
-/* Só celular em pé: toque + tela estreita. Desktop (mouse) nunca entra aqui. */
-@media (pointer:coarse) and (max-width:640px){
-  body{height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
-  #inicio{min-height:0;overflow:auto}
-  #mapa,.area{min-height:0}
-  .area{position:relative;grid-template-rows:minmax(0,1fr)}
-  .tela{z-index:auto;min-height:0}
-  /* camadas: gaveta inferior, o mapa ocupa a tela */
-  .camadas{position:absolute;left:0;right:0;bottom:0;z-index:1100;max-height:60dvh;border:0;border-top:2px solid var(--linha);border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.2);transform:translateY(calc(100% - 52px));transition:transform .2s}
-  .camadas.aberta{transform:none}
-  .camadas h2{display:flex;justify-content:space-between;align-items:center;min-height:36px;cursor:pointer}
-  .camadas h2::after{content:"\25B2";font-size:14px;color:var(--agua)}
-  .camadas.aberta h2::after{content:"\25BC"}
+/* Só celular, em pé ou deitado: toque + tela estreita ou baixa. Desktop (mouse) nunca entra aqui. */
+@media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:500px){
   /* barra de ferramentas: mostra que rola */
   .barra{scrollbar-width:thin}
   .barra::-webkit-scrollbar{display:block;height:4px}
@@ -11778,6 +12280,23 @@ preparar();
   #lp-janela{top:auto!important;bottom:0!important;left:0!important;transform:none!important;width:100%!important;max-height:88dvh!important;border-radius:14px 14px 0 0}
   #lp-barra{cursor:default}
 }
+/* Gaveta de camadas em QUALQUER dispositivo de toque (celular ou tablet, em pé ou deitado):
+   a lista vira uma barra embaixo que se toca para subir, em vez de ficar numa coluna à esquerda. Mouse nunca entra aqui. */
+@media (pointer:coarse){
+  body{height:100%;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  #inicio{min-height:0;overflow:auto}
+  #mapa,.area{min-height:0}
+  .area{position:relative;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+  .tela{z-index:auto;min-height:0}
+  /* camadas: gaveta inferior, o mapa ocupa a tela */
+  .camadas{position:absolute;left:0;right:0;bottom:0;z-index:1100;max-height:60dvh;border:0;border-top:2px solid var(--linha);border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.2);transform:translateY(calc(100% - 52px));transition:transform .2s;padding-top:0}
+  .camadas.aberta{transform:none}
+  .camadas h2{display:flex;justify-content:space-between;align-items:center;min-height:50px;line-height:1;cursor:pointer}
+  .camadas h2::after{content:"";flex:none;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--agua)}
+  .camadas.aberta h2::after{border-bottom:0;border-top:10px solid var(--agua)}
+  #proj-xy{bottom:calc(var(--alca) + 10px + var(--tab-h,0px))}      /* acima da alça da gaveta */
+  body.com-barra-acao #proj-xy{bottom:calc(var(--alca) + var(--barra-h,72px) + 22px + env(safe-area-inset-bottom,0px))}
+}
 @media (pointer:coarse){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px!important}
   .mini,.calc-ops button{min-height:44px}
@@ -11787,8 +12306,8 @@ preparar();
 }
 </style>
 <script>
-/* celular em pé: título "Camadas" abre/fecha a gaveta */
-(function(){var mq=matchMedia("(pointer:coarse) and (max-width:640px)"),a=document.querySelector("aside.camadas"),h=a&&a.querySelector("h2");
+/* toque (celular ou tablet): título "Camadas" abre/fecha a gaveta */
+(function(){var mq=window.TQ?TQ.gav:matchMedia("(pointer:coarse)"),a=document.querySelector("aside.camadas"),h=a&&a.querySelector("h2");
 if(h)h.addEventListener("click",function(){if(mq.matches)a.classList.toggle("aberta")})})();
 </script>
 <style id="mobile-multi">
@@ -11851,12 +12370,854 @@ document.addEventListener("click",function(e){
 })();
 </script>
 <style id="sobre-css">
-.dlg-sobre{max-width:520px;max-height:88dvh;overflow:auto}
+.dlg-sobre{max-width:520px;max-height:88dvh;display:flex;flex-direction:column;padding:0;overflow:hidden}
+/* cabeçalho fixo (título + ×), igual à janela de Modelos do layout; só o corpo rola */
+.dlg-sobre .sobre-cab{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 20px;border-bottom:2px solid var(--linha)}
+.dlg-sobre .sobre-cab h2{margin:0;font-size:20px}
+.dlg-sobre .sobre-x{flex:none;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:none;color:var(--tinta-2);font-size:26px;line-height:1;cursor:pointer}
+.dlg-sobre .sobre-x:hover{background:var(--agua-claro)}
+.dlg-sobre .sobre-corpo{flex:1;min-height:0;overflow:auto;padding:16px 20px 20px}
+.dlg-sobre .dlg-bts{margin-top:14px}
+@media (pointer:coarse){.dlg-sobre .sobre-x{width:44px;height:44px}}
 .dlg-sobre h3{margin:14px 0 4px;font-size:16px}
 .dlg-sobre ul{margin:0 0 8px;padding-left:20px}
 .dlg-sobre li{margin:0 0 4px}
 .dlg-sobre a{color:var(--agua);word-break:break-all}
 .dlg-sobre .sobre-cit{padding:8px 10px;border:1px solid var(--linha);border-radius:8px;background:var(--bg-campo);font-size:14px;user-select:text}
 </style>
+<style id="toque-css">
+/* ==========================================================================
+   Modo toque (celular e tablet). TUDO aqui está dentro de @media (pointer:coarse):
+   o computador (mouse) não é afetado. As regras originais continuam como estão.
+   ========================================================================== */
+
+/* Passo 2: dvh no lugar de vh (a barra de endereço do celular não corta mais o rodapé) */
+@media (pointer:coarse){
+  .dlg-box{max-height:92dvh!important}      /* o JS (dlgTab) também grava 92vh inline */
+  #mb-drop{max-height:70dvh}
+  #ie-palco{max-height:54dvh}
+  #color-picker-overlay #color-picker-popover{max-height:calc(100dvh - 16px)}
+  #tur-bal .tur-txt{max-height:calc(100dvh - 200px)}
+}
+
+/* Passo 3: alvos de toque de pelo menos 44 px, e sem zoom de duplo toque nas barras e listas */
+@media (pointer:coarse){
+  .grip{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+  #tab-corpo td.id{height:44px;min-width:44px}
+  #tab-corpo .tri{min-width:36px;min-height:22px}      /* as duas setas ficam empilhadas: 22 + 22 = 44 px */
+  #menubar button,#mb-drop button{min-height:44px}
+  button,.cam,.grp,label{touch-action:manipulation}
+}
+
+/* Passo 4: recuperar altura útil do mapa no celular (em pé e deitado).
+   Cabeçalho: nada a fazer. O ir() do script principal já esconde #topo quando o mapa abre,
+   então o mapa só gasta barra de menus + barra de ferramentas. */
+@media (pointer:coarse) and (max-width:640px), (pointer:coarse) and (max-height:500px){
+  #menubar{padding:0 6px}                              /* botões de 44 px (passo 3) + 1 px de borda = 45 px */
+  .barra{padding:4px 8px;gap:0 8px}
+  .b{min-width:64px;height:56px;padding:4px 6px;font-size:12px}
+  .b svg{width:22px;height:22px}
+}
+
+/* ==========================================================================
+   Entrega 2 (passos 5, 7, 8, 9 e 6). Tudo dentro de @media (pointer:coarse).
+   ========================================================================== */
+
+/* Passo 5: barra de ação (Desfazer / Concluir / Fechar / Cancelar) e, no passo 6, a mira central */
+@media (pointer:coarse){
+  :root{--alca:0px}                                  /* altura da alça da gaveta (52px no celular) */
+  #barra-acao{position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(var(--alca) + 12px + env(safe-area-inset-bottom,0px));
+    z-index:1300;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;padding:6px 10px;
+    max-width:calc(100vw - 16px);border-radius:999px;background:var(--card);color:var(--agua);
+    border:1px solid var(--linha);box-shadow:0 6px 20px rgba(0,0,0,.2)}                 /* pílula clara, só com ícones */
+  #barra-acao[hidden],#barra-acao [hidden]{display:none}
+  #barra-acao .ba-mira,#barra-acao .ba-main{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
+  #barra-acao button{width:48px;height:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:transparent;
+    color:inherit;display:inline-flex;align-items:center;justify-content:center}
+  #barra-acao button svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #barra-acao button:active{background:color-mix(in srgb,var(--agua) 20%,transparent)}
+  #barra-acao button[aria-pressed="true"]{background:color-mix(in srgb,var(--agua) 18%,transparent)}
+  #barra-acao button.prim{background:var(--agua);color:#fff}
+  /* mira: anel com quatro marcas e ponto central (o desenho é um SVG criado em miraMostra) */
+  .mira{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:950;color:var(--tinta)}
+  .mira svg{display:block;width:44px;height:44px;overflow:visible}
+  /* o aviso sobe para não cobrir a barra */
+  #aviso-t{bottom:calc(var(--alca) + 20px + env(safe-area-inset-bottom,0px))}
+  body.com-barra-acao #aviso-t{bottom:calc(var(--alca) + var(--barra-h,72px) + 24px + env(safe-area-inset-bottom,0px))}
+}
+@media (pointer:coarse){
+  :root{--alca:52px}
+}
+
+/* Régua no celular: "Traçar" e "Feição" viram dois botões logo acima da barra de ação (mira, voltar, concluir, cancelar).
+   O painel do topo fica só com a dica/resultado e o ✕. A gaveta Camadas, quando aberta, cobre o dock e a barra. */
+@media (pointer:coarse){
+  #regua-dock{position:fixed;left:50%;transform:translateX(-50%);z-index:1300;display:flex;gap:8px;
+    bottom:calc(var(--alca) + 12px + env(safe-area-inset-bottom,0px))}
+  body.com-barra-acao #regua-dock{bottom:calc(var(--alca) + var(--barra-h,72px) + 20px + env(safe-area-inset-bottom,0px))}
+  #regua-dock[hidden]{display:none}
+  #regua-dock button{min-height:44px;min-width:104px;padding:0 20px;border-radius:999px;border:2px solid var(--linha);
+    background:var(--card);color:var(--agua);font:inherit;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+  #regua-dock button[aria-pressed="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
+  #res-regua{padding-right:44px}
+  #res-regua.rr-so-dica{display:none!important}   /* só a dica de instrução: não mostra o aviso */
+  #res-regua .rr-modos{display:none}
+  #res-regua .rr-cab{position:absolute;top:2px;right:2px;margin:0}
+  #res-regua .rr-cab span{display:none}
+  #res-regua .rr-x{min-width:40px;min-height:40px;padding:0}
+  .camadas.aberta{z-index:1400}
+  body.com-regua-dock #aviso-t{bottom:calc(var(--alca) + 72px + env(safe-area-inset-bottom,0px))}
+  body.com-regua-dock.com-barra-acao #aviso-t{bottom:calc(var(--alca) + var(--barra-h,72px) + 76px + env(safe-area-inset-bottom,0px))}
+  body.com-regua-dock #proj-xy{bottom:calc(var(--alca) + 66px + var(--tab-h,0px))}
+  body.com-regua-dock.com-barra-acao #proj-xy{bottom:calc(var(--alca) + var(--barra-h,72px) + 74px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Menus suspensos (<select>) no toque: lista ancorada embaixo do campo, no estilo do menu do computador e do app,
+   em vez do seletor de tela cheia do Android. Os grupos (optgroup) viram títulos; o escolhido fica com o fundo destacado. */
+@media (pointer:coarse){
+  #gj-sel-fundo{position:fixed;inset:0;z-index:9899;background:transparent}
+  #gj-sel{position:fixed;z-index:9900;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:4px;
+    background:var(--card);color:var(--tinta);border:2px solid var(--linha);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:16px}
+  #gj-sel .gj-sel-g{padding:10px 10px 4px;font-size:13px;font-weight:700;color:var(--tinta-2)}
+  #gj-sel .gj-sel-o{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:6px 10px;border-radius:6px;line-height:1.25;cursor:pointer}
+  #gj-sel .gj-sel-o.ind{padding-left:22px}
+  #gj-sel .gj-sel-o.act,#gj-sel .gj-sel-o:active{background:var(--agua-claro)}
+  #gj-sel .gj-sel-o[aria-selected="true"],#gj-sel .gj-sel-o[aria-selected="true"]:active{background:var(--agua);color:#fff;font-weight:700}   /* igual ao item ligado dos menus (.ativo) */
+  html[data-tema] #gj-sel .gj-sel-o[aria-selected="true"]{color:var(--papel)}
+  #gj-sel .gj-sel-o[aria-disabled="true"]{opacity:.4;cursor:default}
+}
+
+/* Passos 7 e 9: botão "Selecionar" ao lado de "Remover", modo de seleção e pílula */
+@media (pointer:coarse){
+  .camadas h2{display:flex;align-items:center;gap:8px}
+  /* barras com rolagem horizontal: a faixa só aparece enquanto se rola (igual à barra de ferramentas no celular) */
+  #menubar, .barra { scrollbar-width: thin; }
+  @supports not (scrollbar-width: thin) { #menubar::-webkit-scrollbar, .barra::-webkit-scrollbar { display: none; } }
+  .acoes-cam{flex-wrap:nowrap;gap:4px}
+  .acoes-cam .mini{padding-left:8px;padding-right:8px;gap:5px;white-space:nowrap}
+  .acoes-cam .tq-sel svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .acoes-cam .tq-sel[aria-pressed="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
+  #vazio-mapa{text-align:center;line-height:1.5}
+  .camadas.selecionando .cam{position:relative;padding-left:52px}
+  .camadas.selecionando .cam::before{content:"";position:absolute;left:12px;top:50%;width:24px;height:24px;margin-top:-14px;
+    border:2px solid var(--linha);border-radius:6px;background:var(--papel)}
+  .camadas.selecionando .cam.sel::before{background:var(--agua);border-color:var(--agua)}
+  .camadas.selecionando .cam.sel::after{content:"";position:absolute;left:12px;top:50%;width:28px;height:28px;margin-top:-14px;
+    background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.15L9.3 16.45L19 6.75' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter'/%3E%3C/svg%3E") center/28px 28px no-repeat}
+  #tq-pill{position:fixed;z-index:9800;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;padding:5px 5px 5px 16px;background:var(--tinta);color:var(--papel);
+    border-radius:999px;font-size:15px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #tq-pill button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--agua);color:#fff;font:inherit;font-weight:700}
+  #tq-pill button.sec{background:transparent;border:2px solid var(--papel);color:var(--papel)}
+  body:has(#gj-pill) #tq-pill{top:calc(60px + env(safe-area-inset-top,0px))}   /* a pílula da tabela/mapa já está no topo */
+}
+
+/* Passo 8: botão "⋯" em cada camada e grupo; o menu da camada vira folha inferior no celular */
+@media (pointer:coarse){
+  .cam .mais,.grp .mais{flex:none;min-width:44px;min-height:44px;margin-left:auto;padding:0;border:0;border-radius:6px;
+    background:none;color:var(--agua);font-size:24px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+  .cam .mais:active,.grp .mais:active{background:var(--agua-claro)}
+}
+@media (pointer:coarse) and (max-width:640px), (pointer:coarse) and (max-height:500px){
+  .menu-ctx{left:0!important;right:0!important;top:auto!important;bottom:0;max-width:none;max-height:70dvh;
+    border-radius:14px 14px 0 0;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 14px rgba(0,0,0,.25)}
+  .menu-ctx button{min-height:48px}
+}
+
+/* ==========================================================================
+   Entrega 4 (passos 10, 11, 17, 18, 19 e 20)
+   ========================================================================== */
+@media (pointer:coarse) {
+  .tq-oculta { display: none !important; }
+  #barra-acao:has(.ba-msg:not([hidden])) { flex-wrap: wrap; border-radius: 28px; width: calc(100vw - 24px); max-width: 420px; }
+  #barra-acao .ba-msg { flex: 1 1 100%; width: 100%; text-align: center; font-size: 14px; padding: 6px 10px 2px; color: var(--tinta); }
+  #tur-bal .tur-txt { text-align: left; }                                    /* Passo 18: balão do tutorial sem justificar */
+}
+
+/* Passo 11: tabela */
+@media (pointer:coarse) {
+  #tab-corpo .tri-box { display: none; }                                   /* ordenar: toque no título da coluna */
+  #tab-corpo th { height: 44px; }
+  #tab-corpo th[aria-sort="ascending"] .th-in > span:first-child::after { content: " \25B2"; color: var(--agua); }
+  #tab-corpo th[aria-sort="descending"] .th-in > span:first-child::after { content: " \25BC"; color: var(--agua); }
+  #tab-corpo { overscroll-behavior: contain; }
+}
+
+/* Passo 17: seletor de cor com alvos de toque maiores */
+@media (pointer:coarse) {
+  #color-picker-popover .cp-sv-row { height: 34px; }
+  #color-picker-popover .cp-sv-handle { height: 40px; top: -3px; }
+  #color-picker-popover .cp-close { width: 44px; height: 44px; }
+  #color-picker-popover .cp-btn, #color-picker-popover button { min-height: 44px; }
+  /* painel de simbologia raster: sem editar o HTML inline */
+  #lp-rsimb button { min-height: 44px; font-size: 14px !important; padding: 6px 12px !important; }
+  #lp-rsimb [style*="font-size:11px"], #lp-rsimb [style*="font-size:12px"], #lp-rsimb [style*="font-size:13px"] { font-size: 14px !important; }
+  #lp-rsimb input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), #lp-rsimb select { min-height: 44px; font-size: 16px !important; }
+  #lp-rsimb [style*="width:150px"] { width: auto !important; flex: 1 1 140px; min-width: 0; }
+  #lp-rsimb [style*="width:110px"] { width: auto !important; flex: 1 1 110px; min-width: 0; }
+  #lp-rsimb [style*="width:80px"]  { width: auto !important; flex: 1 1 80px;  min-width: 0; }
+}
+
+/* Passos 10, 17 e 20: celular (em pé e deitado) */
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) {
+  #color-picker-overlay #color-picker-popover {
+    left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
+    width: auto !important; max-width: none !important; max-height: 80dvh !important;
+    border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  #color-picker-popover .cp-header { min-height: 48px; cursor: default; }
+  #proj-xy { bottom: calc(var(--alca) + 10px + var(--tab-h, 0px)); }      /* acima da alça da gaveta */
+  body.com-barra-acao #proj-xy { bottom: calc(var(--alca) + var(--barra-h, 72px) + 22px + env(safe-area-inset-bottom, 0px)); }
+  #res-regua { left: 10px; right: 10px; max-width: none; }
+  body:has(#res-regua.show) #res-regua { left: 56px; }                     /* o chip vira ícone e o painel usa o resto da largura */
+  body:has(#res-regua.show) #proj-nome, body:has(#res-regua.show) #proj-btn .cr { display: none; }
+  body:has(#res-regua.show) #tq-pill, body:has(#res-regua.show) #gj-pill { top: calc(104px + env(safe-area-inset-top, 0px)); }
+}
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) {
+  /* a barrinha de altura da tabela volta no celular: arrastar muda a altura; a área de toque é maior que no mouse */
+  #tab-grip { height: 26px; }
+  #tab-grip::before { top: -14px; height: 16px; }
+  #tab-grip::after { top: 10px; width: 56px; margin-left: -28px; height: 5px; border-radius: 3px; }
+  body.tq-teclado #tab-attr, body.tq-teclado #lp-janela {
+    bottom: var(--teclado, 0px) !important; max-height: calc(var(--vv-h, 100dvh) - 8px) !important;
+  }
+}
+
+/* Gaveta de camadas fechada (celular ou tablet): fica realmente escondida (nada rola para dentro da tela e nada recebe foco) */
+@media (pointer:coarse) {
+  .area { overflow: hidden; }                                                  /* o que está fora da área do mapa não aumenta a altura rolável da página */
+  .camadas > :not(h2) { visibility: hidden; transition: visibility 0s linear .2s; }
+  .camadas.aberta > :not(h2) { visibility: visible; transition-delay: 0s; }
+  .camadas h2 { touch-action: none; }                                          /* arrastar a alça não rola a página */
+}
+
+/* O aviso temporário nunca captura toques: ele aparece sobre o mapa e engolia os primeiros pontos da régua e do desenho */
+@media (pointer:coarse) { #aviso-t { pointer-events: none; } }
+
+/* Passo 19/20: nada fica sob o teclado */
+@media (pointer:coarse) {
+  body.tq-teclado .dlg-box { max-height: calc(var(--vv-h, 100dvh) - 16px) !important; }
+  body.tq-teclado #dlg { padding-bottom: calc(20px + var(--teclado, 0px)); }
+  body.tq-teclado #aviso-t { bottom: calc(var(--teclado, 0px) + 20px) !important; }
+}
+</style>
+<script id="toque-js">
+/* ==========================================================================
+   Modo toque (celular e tablet): Entrega 2 (passos 5, 7, 8, 9 e 6).
+   Só roda com (pointer:coarse). No computador este bloco não registra nenhum ouvinte e não cria nenhum elemento.
+   O script principal é fechado: aqui só se age pela interface (cliques, teclas e eventos que o aplicativo já escuta).
+   ========================================================================== */
+(function () {
+if (!(window.TQ && TQ.toque && TQ.toque.matches)) return;
+
+var $ = function (i) { return document.getElementById(i); };
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function btn(txt, cls, aria) { var b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); return b; }
+
+/* ---------- auxiliares ---------- */
+// dispara a tecla que o aplicativo já escuta (Esc, Enter, Ctrl+Z)
+TQ.tecla = function (key, extra) {
+  var o = { key: key, bubbles: true, cancelable: true };
+  for (var k in extra) o[k] = extra[k];
+  document.dispatchEvent(new KeyboardEvent("keydown", o));
+};
+// mesmo aviso do aplicativo (a função dele é interna)
+var tAv;
+TQ.aviso = function (t, ms) {
+  var e = $("aviso-t"); if (!e) return;
+  e.textContent = t; e.hidden = false; clearTimeout(tAv);
+  tAv = setTimeout(function () { e.hidden = true; }, ms || 2800);
+};
+
+/* ---------- textos sem mouse e sem teclado (só o que os passos 5, 7 e 8 tornam falso; o resto fica para a entrega 4) ---------- */
+var TROCAS = [
+  ["Clique no mapa para marcar os pontos. Clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar um polígono.",
+   "Toque no mapa para marcar os pontos. Use Concluir para terminar, Fechar para medir uma área e Cancelar para sair."],
+  ["Régua: clique para marcar pontos; clique no último ponto (ou duplo clique) para terminar; clique no 1º ponto para fechar o polígono.",
+   "Régua: toque no mapa para marcar pontos. Use Concluir para terminar, Fechar para medir uma área e Cancelar para sair."],
+  ["clique numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Esc desliga.",
+   "toque numa feição do mapa para ver área, perímetro, comprimento, raio e diâmetro. Toque em Cancelar para desligar."],
+  ["Clique numa feição de qualquer camada visível para medir.", "Toque numa feição de qualquer camada visível para medir."],
+  ["Nenhuma feição neste ponto. Clique sobre uma feição", "Nenhuma feição neste ponto. Toque sobre uma feição"],
+  ["Clique para marcar os vértices; clique no último de novo para terminar. Ctrl+Z volta o último ponto. Esc cancela.",
+   "Toque para marcar os vértices. Use Desfazer, Concluir e Cancelar."],
+  ["Clique para marcar os vértices; clique no primeiro para fechar. Ctrl+Z volta o último ponto. Esc cancela.",
+   "Toque para marcar os vértices. Use Desfazer, Concluir e Cancelar."],
+  ["Clique na borda do círculo: a distância até o centro é o raio. Esc cancela.",
+   "Toque na borda do círculo: a distância até o centro é o raio. Use Cancelar para sair."],
+  ["Clique no mapa para colocar o ponto.", "Toque no mapa para colocar o ponto."],
+  ["Clique no centro do círculo.", "Toque no centro do círculo."],
+  ["Clique no centro da elipse.", "Toque no centro da elipse."],
+  ["Clique e arraste para desenhar o retângulo.", "Toque num canto e depois no canto oposto. Arraste para mover o mapa."],
+  ["Clique para definir o semieixo menor.", "Toque para definir o semieixo menor."],
+  ["Clique em outro ponto para definir o raio.", "Toque em outro ponto para definir o raio."],
+  [" Esc cancela.", " Use Cancelar para sair."],
+  ["Selecione duas ou mais camadas (Ctrl/Shift + clique) para agrupar.", "Toque em Selecionar e marque duas ou mais camadas para agrupar."],
+  ["Cole com Ctrl+V na lista de camadas.", "Toque em ⋯ na camada de destino e escolha Colar estilo."]
+];
+function traduz(t) { TROCAS.forEach(function (p) { t = t.split(p[0]).join(p[1]); }); return t; }
+TQ.traduz = traduz;
+
+/* ==========================================================================
+   Entrega 4 — Passo 18 (SigJr): o que falta do dicionário
+   ========================================================================== */
+TROCAS.push(
+  ["Coordenadas ativadas: aparecem no canto inferior direito quando o cursor está sobre o mapa.", "Coordenadas ativadas: mostram o centro do mapa, no canto inferior direito."],
+  ["A roda do mouse (ou dois dedos) dá zoom.", "Faça a pinça (dois dedos) para dar zoom."],
+  ["<b>Próximo</b> (ou a seta → do teclado) avança;", "Toque em <b>Próximo</b> para avançar;"],
+  ["<b>Pular tutorial</b> (ou a tecla Esc) sai.", "Toque em <b>Pular tutorial</b> para sair."],
+  ["ligar as coordenadas do cursor", "ligar as coordenadas do centro do mapa"],
+  ["Clique com o <b>botão direito</b> numa camada para abrir o <b>menu da camada</b>", "Toque em <b>⋯</b> na camada (ou toque e segure nela) para abrir o <b>menu da camada</b>"],
+  ["(segure Ctrl ou Shift para escolher várias)", "(toque em <b>Selecionar</b> para escolher várias)"],
+  ["Use a <b>roda do mouse</b> para aproximar ou afastar.", "Use a <b>pinça</b> (dois dedos) para aproximar ou afastar."],
+  [" Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>", "</p>"],
+  ["Segure Shift ou Ctrl para escolher várias;", "Toque e segure no mapa e escolha <b>Selecionar vários</b> para escolher várias;"],
+  ["<ul><li><b>Duplo clique</b> na camada;</li><li><b>Botão direito &gt; Propriedades…</b>;</li><li><b>Ctrl+Shift+P</b> com a camada selecionada.</li></ul>", "<ul><li>Toque em <b>⋯</b> na camada e escolha <b>Propriedades…</b>.</li></ul>"],
+  ["Propriedades (duplo clique na camada)", "Propriedades (toque em ⋯ na camada)"]
+);
+
+var avisoEl = $("aviso-t");
+if (avisoEl) new MutationObserver(function () {
+  var n = traduz(avisoEl.textContent);
+  if (n !== avisoEl.textContent) avisoEl.textContent = n;            // só escreve se mudou (evita laço)
+}).observe(avisoEl, { childList: true, characterData: true, subtree: true });
+
+var resEl = $("res-regua");
+if (resEl) new MutationObserver(function () {
+  Array.prototype.forEach.call(resEl.querySelectorAll(".rr-dica"), function (d) {
+    if (d.children.length) return;
+    var n = traduz(d.textContent);
+    if (n !== d.textContent) d.textContent = n;
+  });
+}).observe(resEl, { childList: true, subtree: true });
+
+var aside = document.querySelector("aside.camadas");
+var h2 = aside && aside.querySelector("h2");
+var listaCam = $("lista-cam");
+
+/* ==========================================================================
+   Passo 5 — Barra de ação: Desfazer / Concluir / Fechar / Cancelar (e a mira central, passo 6)
+   ========================================================================== */
+var barra = null, acaoAtual = null, miraOn = false, miraEl = null;
+
+function miraMostra(on) {
+  if (on && TQ.map) {
+    if (!miraEl) {
+      miraEl = el("div", "mira"); miraEl.setAttribute("aria-hidden", "true");
+      // retículo: anel fino com quatro traços só por fora (não entram no círculo), ponto no centro; contorno branco por baixo para ler em qualquer fundo
+      var mr = 'cx="24" cy="24" r="14"', mt = "M24 4V9M24 39V44M4 24H9M39 24H44";
+      miraEl.innerHTML = '<svg viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+        '<g stroke="#fff" stroke-opacity=".9" stroke-width="5.5"><circle ' + mr + '/><path d="' + mt + '"/><circle cx="24" cy="24" r="1.4" fill="#fff"/></g>' +
+        '<g stroke="currentColor" stroke-width="2.25"><circle ' + mr + '/><path d="' + mt + '"/><circle cx="24" cy="24" r="1.4" fill="currentColor"/></g></svg>';
+      TQ.map.getContainer().appendChild(miraEl);
+    }
+  } else if (miraEl) { miraEl.remove(); miraEl = null; }
+}
+
+// "Marcar aqui": age como se o mouse clicasse no centro do mapa (régua, Leaflet.Draw e círculo/elipse reagem a esses eventos)
+TQ.marcarAqui = function () {
+  var m = TQ.map; if (!m) return;
+  var c = m.getContainer(), r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  function alvo() { var e = document.elementFromPoint(x, y); return (e && c.contains(e)) ? e : c; }   // o Leaflet.Draw põe um marcador "de mouse" embaixo do ponteiro
+  function ev(t, alv) {
+    (alv || alvo()).dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: t === "mousedown" ? 1 : 0 }));
+  }
+  // o alvo é escolhido uma vez, depois do mousemove (quando o marcador "de mouse" já está embaixo da mira) e antes de existir o vértice:
+  // se o clique escolhesse o alvo de novo, cairia no vértice recém-criado e o Leaflet.Draw entenderia como "clique no último ponto: terminar"
+  ev("mousemove");
+  var t0 = alvo();
+  ["mousedown", "mouseup", "click"].forEach(function (t) { ev(t, t0); });
+};
+
+// concluir linha/polígono do Leaflet.Draw (a API pública completeShape faz o mesmo que tocar no último vértice)
+TQ.concluiDesenho = function (d) {
+  var h = d && d.h; if (!h || !h.completeShape) return;
+  var n = h._markers ? h._markers.length : 0, min = d.tipo === "poligono" ? 3 : 2;
+  if (n < min) { TQ.aviso(d.tipo === "poligono" ? "Marque pelo menos 3 pontos para concluir o polígono." : "Marque pelo menos 2 pontos para concluir a linha."); return; }
+  h.completeShape();
+};
+
+function alturaBarra() {
+  if (barra && !barra.hidden) document.documentElement.style.setProperty("--barra-h", barra.offsetHeight + "px");
+}
+function montaBarra() {
+  barra = el("div"); barra.id = "barra-acao"; barra.hidden = true;
+  barra.setAttribute("role", "toolbar"); barra.setAttribute("aria-label", "Ações da ferramenta");
+  var m = el("div", "ba-mira"), g = el("div", "ba-main");
+  var ICONES = {                                                         // só ícones; o nome fica em aria-label e title (toque longo mostra)
+    mira: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    marca: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    desfaz: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    conclui: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    cancela: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  function icone(k, nome, cls) {
+    var b = btn("", cls, nome); b.dataset.k = k; b.title = nome;
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONES[k] + '</svg>';
+    return b;
+  }
+  var b1 = icone("mira", "Mira"); b1.setAttribute("aria-pressed", "false");
+  var b2 = icone("marca", "Marcar aqui", "prim"); b2.hidden = true;     // só aparece com a mira ligada
+  m.appendChild(b1); m.appendChild(b2);
+  [["desfaz", "Desfazer"], ["conclui", "Concluir"], ["cancela", "Cancelar"]].forEach(function (p) {
+    g.appendChild(icone(p[0], p[1]));
+  });
+  var mg = el("div", "ba-msg"); mg.hidden = true;
+  barra.appendChild(mg); barra.appendChild(m); barra.appendChild(g); document.body.appendChild(barra);
+  barra.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var k = b.dataset.k;
+    if (k === "mira") { miraOn = !miraOn; sincMira(); }
+    else if (k === "marca") TQ.marcarAqui();
+    else { var f = acaoAtual && acaoAtual[k]; if (f) f(); }
+  });
+  addEventListener("resize", alturaBarra);
+}
+function sincMira() {
+  var tem = !!(acaoAtual && acaoAtual.mira && TQ.map);
+  barra.querySelector(".ba-mira").hidden = !tem;
+  var b1 = barra.querySelector('[data-k="mira"]'), b2 = barra.querySelector('[data-k="marca"]');
+  b1.setAttribute("aria-pressed", miraOn ? "true" : "false");
+  b2.hidden = !(tem && miraOn);
+  miraMostra(tem && miraOn);
+  alturaBarra();
+}
+// a = {mira, desfaz, conclui, fecha, cancela}; null esconde
+TQ.acao = function (a) {
+  if (!a) {
+    acaoAtual = null;
+    if (barra) barra.hidden = true;
+    document.body.classList.remove("com-barra-acao");
+    miraMostra(false);
+    return;
+  }
+  if (!barra) montaBarra();
+  acaoAtual = a;
+  var mgm = barra.querySelector(".ba-msg"); mgm.textContent = a.msg || ""; mgm.hidden = !a.msg;
+  ["desfaz", "conclui", "cancela"].forEach(function (k) { barra.querySelector('[data-k="' + k + '"]').hidden = !a[k]; });
+  barra.hidden = false;
+  document.body.classList.add("com-barra-acao");
+  if (TQ.gav.matches && aside) aside.classList.remove("aberta");      // deixa o mapa livre para marcar os pontos
+  sincMira();
+};
+
+/* ==========================================================================
+   Régua — botões Traçar / Feição acima da barra de ação (celular)
+   Os botões repassam o toque aos botões de modo do painel (que ficam escondidos),
+   então a lógica da régua continua a mesma.
+   ========================================================================== */
+(function () {
+  var res = $("res-regua"); if (!res) return;
+  var dock = el("div"); dock.id = "regua-dock"; dock.hidden = true;
+  dock.setAttribute("role", "group"); dock.setAttribute("aria-label", "O que medir");
+  [["tracar", "Traçar", "Marcar pontos no mapa e medir a distância, o perímetro e a área"],
+   ["feicao", "Feição", "Tocar numa feição e ver área, perímetro, comprimento, raio e diâmetro"]].forEach(function (p) {
+    var b = btn(p[1]); b.dataset.m = p[0]; b.title = p[2]; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", function () {
+      var o = res.querySelector('.rr-modos button[data-m="' + p[0] + '"]');
+      if (o) o.click();
+    });
+    dock.appendChild(b);
+  });
+  document.body.appendChild(dock);
+  function sinc() {
+    // painel só com a instrução ("Toque no mapa…", "Toque numa feição…"): fica escondido; resultados e avisos de erro continuam aparecendo
+    var corpo = res.querySelector(".rr-corpo"), d = corpo && corpo.children.length === 1 && corpo.firstElementChild.classList.contains("rr-dica") ? corpo.firstElementChild : null;
+    var soDica = !!d && !/^(Nenhuma|Não consegui)/.test(d.textContent.trim());
+    if (res.classList.contains("rr-so-dica") !== soDica) res.classList.toggle("rr-so-dica", soDica);
+    var on = res.classList.contains("show");
+    dock.hidden = !on;
+    document.body.classList.toggle("com-regua-dock", on);
+    Array.prototype.forEach.call(dock.querySelectorAll("button"), function (b) {
+      var o = res.querySelector('.rr-modos button[data-m="' + b.dataset.m + '"]');
+      b.setAttribute("aria-pressed", o && o.classList.contains("on") ? "true" : "false");
+    });
+  }
+  new MutationObserver(sinc).observe(res, { attributes: true, attributeFilter: ["class"], subtree: true, childList: true });
+  sinc();
+})();
+
+/* ==========================================================================
+   Menus suspensos (<select>) no toque
+   O <select> continua no lugar (valor, estilo e eventos de sempre); só interceptamos o toque que abriria o
+   seletor do Android e mostramos a nossa lista, ancorada embaixo do campo. Ao escolher, o <select> recebe o
+   valor e dispara "input" e "change". Para um <select> ficar com o seletor nativo: data-nativo.
+   ========================================================================== */
+(function () {
+  var pop = null, fundo = null, alvo = null, itens = [], ativo = -1, ini = null;
+  function selDe(e) {
+    var t = e.target && e.target.closest ? e.target.closest("select") : null;
+    return (t && !t.disabled && !t.multiple && !(t.size > 1) && !t.hasAttribute("data-nativo")) ? t : null;
+  }
+  function fecha(volta) {
+    if (!pop) return;
+    pop.remove(); fundo.remove(); pop = fundo = null; itens = []; ativo = -1;
+    document.removeEventListener("keydown", tecla, true);
+    removeEventListener("orientationchange", fecha);
+    var a = alvo; alvo = null;
+    if (volta !== false && a) { try { a.focus({ preventScroll: true }); } catch (x) {} }
+  }
+  function escolhe(op) {
+    var s = alvo;
+    if (!s || !op || op.disabled) return;
+    var mudou = s.selectedIndex !== op.index;
+    fecha();
+    if (mudou) {
+      s.selectedIndex = op.index;
+      s.dispatchEvent(new Event("input", { bubbles: true }));
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  function marca(i) {
+    if (!itens.length) return;
+    ativo = (i + itens.length) % itens.length;
+    itens.forEach(function (x, k) { x.e.classList.toggle("act", k === ativo); });
+    itens[ativo].e.scrollIntoView({ block: "nearest" });
+  }
+  function tecla(e) {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fecha(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); marca(ativo + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); marca(ativo < 0 ? itens.length - 1 : ativo - 1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (ativo >= 0) escolhe(itens[ativo].op); else fecha(); }
+  }
+  function abre(sel, pelaTecla) {
+    fecha(false);
+    alvo = sel;
+    fundo = el("div"); fundo.id = "gj-sel-fundo";
+    fundo.addEventListener("click", function (e) { e.preventDefault(); fecha(); });
+    pop = el("div"); pop.id = "gj-sel"; pop.setAttribute("role", "listbox");
+    var temGrupo = !!sel.querySelector("optgroup");
+    function add(op, dentro, desab) {
+      if (op.hidden) return;
+      var d = el("div", "gj-sel-o" + (dentro ? " ind" : ""));
+      d.setAttribute("role", "option");
+      d.setAttribute("aria-selected", op.selected ? "true" : "false");
+      var off = desab || op.disabled; if (off) d.setAttribute("aria-disabled", "true");
+      d.appendChild(el("span", null, op.label || op.textContent));
+      if (!off) { d.addEventListener("click", function () { escolhe(op); }); itens.push({ e: d, op: op }); }
+      pop.appendChild(d);
+    }
+    Array.prototype.forEach.call(sel.children, function (c) {
+      if (c.tagName === "OPTGROUP") {
+        if (c.hidden) return;
+        pop.appendChild(el("div", "gj-sel-g", c.label));
+        Array.prototype.forEach.call(c.children, function (o) { add(o, true, c.disabled); });
+      } else if (c.tagName === "OPTION") add(c, false, false);
+    });
+    if (!itens.length) { alvo = null; fundo = pop = null; return; }
+    document.body.appendChild(fundo); document.body.appendChild(pop);
+    var r = sel.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+    var w = Math.min(Math.max(r.width, 220), W - 16), left = Math.min(Math.max(8, r.left), W - w - 8);
+    pop.style.width = w + "px"; pop.style.left = left + "px";
+    var nat = pop.offsetHeight, abaixo = H - r.bottom - 12, acima = r.top - 12;
+    if (nat <= abaixo || abaixo >= acima) { pop.style.top = (r.bottom + 4) + "px"; pop.style.maxHeight = Math.max(140, abaixo - 4) + "px"; }
+    else { var mh = Math.max(140, acima - 4), hh = Math.min(nat, mh); pop.style.maxHeight = mh + "px"; pop.style.top = (r.top - 4 - hh) + "px"; }
+    var sl = pop.querySelector('[aria-selected="true"]');
+    if (sl) pop.scrollTop = Math.max(0, sl.offsetTop - (pop.clientHeight - sl.offsetHeight) / 2);
+    if (pelaTecla) marca(Math.max(0, itens.map(function (x) { return x.op; }).indexOf(sel.options[sel.selectedIndex])));
+    document.addEventListener("keydown", tecla, true);
+    addEventListener("orientationchange", fecha);
+  }
+  document.addEventListener("mousedown", function (e) { if (selDe(e)) e.preventDefault(); }, true);   // impede o seletor nativo
+  document.addEventListener("touchstart", function (e) {
+    var t = e.touches[0]; ini = (t && selDe(e)) ? { x: t.clientX, y: t.clientY } : null;
+  }, { capture: true, passive: true });
+  document.addEventListener("touchend", function (e) {
+    var s = selDe(e), t = e.changedTouches && e.changedTouches[0];
+    if (!s || !t || !ini || !e.cancelable) return;
+    if (Math.abs(t.clientX - ini.x) > 10 || Math.abs(t.clientY - ini.y) > 10) return;      // foi rolagem, não toque
+    e.preventDefault(); abre(s);
+  }, { capture: true, passive: false });
+  document.addEventListener("click", function (e) {
+    var s = selDe(e); if (!s) return;
+    e.preventDefault(); e.stopPropagation(); if (!pop) abre(s);
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    if (pop) return;
+    var s = selDe(e);
+    if (s && e.target === s && (e.key === " " || e.key === "Enter")) { e.preventDefault(); abre(s, true); }
+  }, true);
+})();
+
+/* ==========================================================================
+   Passo 7 — Selecionar várias camadas sem Ctrl/Shift
+   ========================================================================== */
+var modoSel = false, pill = null;
+var bSel = btn("", "mini tq-sel");                                 // fica ao lado de "Remover", com ícone de seleção (cursor)
+bSel.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3l14 7-6 2-2 6z"/></svg>Selecionar';
+bSel.setAttribute("aria-pressed", "false");
+var linhaAcoes = aside && aside.querySelector(".acoes-cam");
+if (linhaAcoes) linhaAcoes.appendChild(bSel); else if (h2) h2.appendChild(bSel);
+
+function contaSel() { return listaCam ? listaCam.querySelectorAll(".cam.sel").length : 0; }
+function textoPilula() { var n = contaSel(); return n === 0 ? "Toque nas camadas" : (n === 1 ? "1 camada selecionada" : n + " camadas selecionadas"); }
+function atualizaPilula() { if (pill) pill.querySelector("span").textContent = textoPilula(); }
+function ligaSel(on) {
+  modoSel = on;
+  aside.classList.toggle("selecionando", on);
+  bSel.setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) {
+    if (TQ.gav.matches) aside.classList.add("aberta");
+    if (!pill) {
+      pill = el("div"); pill.id = "tq-pill"; pill.appendChild(el("span"));
+      var a = btn("Ações", "sec"), c = btn("Concluir");
+      a.addEventListener("click", function () {
+        var r = a.getBoundingClientRect(), row = listaCam.querySelector(".cam.ativa.sel") || listaCam.querySelector(".cam.sel") || listaCam;
+        row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.bottom }));
+      });
+      c.addEventListener("click", function () { ligaSel(false); });
+      pill.appendChild(a); pill.appendChild(c); document.body.appendChild(pill);
+    }
+    atualizaPilula();
+  } else if (pill) { pill.remove(); pill = null; }
+}
+if (aside) {
+  bSel.addEventListener("click", function (e) { e.stopPropagation(); ligaSel(!modoSel); });
+  // com o modo ligado, cada toque numa linha vira um clique com Ctrl (soma ou tira da seleção)
+  aside.addEventListener("click", function (e) {
+    if (!modoSel || !e.isTrusted) return;                         // cliques sintéticos passam direto
+    var linha = e.target.closest("[data-cid],[data-gid]");
+    if (!linha || e.target.closest("button,input")) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    linha.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
+  }, true);
+}
+
+/* ==========================================================================
+   Passo 8 — Botão "⋯" em cada camada e grupo; menu sem os atalhos de teclado
+   ========================================================================== */
+function poeBotaoMais() {
+  Array.prototype.forEach.call(listaCam.querySelectorAll("[data-cid],[data-gid]"), function (row) {
+    if (row.querySelector(".mais")) return;
+    var b = btn("⋯", "mais", "Mais ações");
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var r = b.getBoundingClientRect();
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, view: window, clientX: r.left, clientY: r.bottom }));
+    });
+    row.appendChild(b);
+  });
+}
+if (listaCam) {
+  new MutationObserver(function () { poeBotaoMais(); atualizaPilula(); }).observe(listaCam, { childList: true });
+  poeBotaoMais();
+}
+var menuCtx = $("menu-ctx");
+if (menuCtx) new MutationObserver(function () {
+  Array.prototype.forEach.call(menuCtx.querySelectorAll("button"), function (bt) {
+    var t = bt.textContent.replace(/\s*\((?:Ctrl|Shift|Alt)[^)]*\)\s*$/, "");
+    if (t !== bt.textContent) bt.textContent = t;                 // só escreve se mudou (evita laço)
+  });
+}).observe(menuCtx, { childList: true, subtree: true });
+
+/* ==========================================================================
+   Passo 9 — Primeiro uso: "Adicionar camada" à vista e tutorial que abre a gaveta
+   ========================================================================== */
+var vazio = $("vazio-mapa");
+if (vazio && vazio.firstChild && vazio.firstChild.nodeType === 3) {     // mesmas duas frases, uma em cada linha
+  var m1 = vazio.firstChild.nodeValue.match(/^(.*?[.!?])\s+(\S.*)$/);
+  if (m1) {
+    vazio.firstChild.nodeValue = m1[1];
+    vazio.appendChild(document.createElement("br"));
+    vazio.appendChild(document.createTextNode(m1[2]));
+  }
+}
+var abreGaveta = function () { if (TQ.gav.matches && aside) aside.classList.add("aberta"); };
+(window.PASSOS_TUTORIAL_MAPA || []).forEach(function (p) {
+  if (!/add-cam|rem-cam|menu-ctx|lista-cam|aside\.camadas/.test(String(p.sel))) return;   // sel pode ser texto, lista ou função
+  var antes = p.antes;
+  p.antes = function () { abreGaveta(); return antes && antes.apply(this, arguments); };
+});
+
+var ARRASTO_CAB = "#color-picker-popover .cp-header";
+
+/* ==========================================================================
+   Entrega 4 — Passo 18: textos sem mouse e sem teclado (o que sobrou), em memória e só no toque
+   ========================================================================== */
+var RX_TECLA = /Ctrl|Shift|Esc\b|[Bb]otão direito|[Dd]uplo clique|[Cc]lique duas|roda do mouse|teclado|mouse|cursor|Atalho|[Ss]egure|Espaço/;
+function limpaTitulo(t) {                                                 // tira atalhos de teclado dos títulos
+  return traduz(t).replace(/\s*\((?:Ctrl|Shift|Alt)[^)]*\)/g, "");
+}
+function passaTextos(raiz) {
+  var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      var p = n.parentNode && n.parentNode.nodeName;
+      return (p === "SCRIPT" || p === "STYLE" || !RX_TECLA.test(n.nodeValue)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    }
+  }), n, lista = [];
+  while ((n = w.nextNode())) lista.push(n);
+  lista.forEach(function (t) { var v = traduz(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; });
+  Array.prototype.forEach.call(raiz.querySelectorAll("[title]"), function (e) {
+    var t = e.getAttribute("title"), v = limpaTitulo(t);
+    if (v !== t) e.setAttribute("title", v);
+  });
+}
+passaTextos(document.body);
+function traduzPassos(arr) { (arr || []).forEach(function (p) { if (p && typeof p.x === "string") p.x = traduz(p.x); }); }
+Array.prototype.forEach.call(document.querySelectorAll("[data-dica]"), function (e) {   // dicas por toque longo copiam o texto do tutorial
+  var v = traduz(e.getAttribute("data-dica")); e.setAttribute("data-dica", v);
+});
+
+if (window.gisTour && gisTour.iniciar) {                                 // passos montados na hora (ex.: Propriedades da camada) também entram
+  var iniciaTour = gisTour.iniciar;
+  gisTour.iniciar = function (passos) { traduzPassos(passos); return iniciaTour.apply(this, arguments); };
+}
+
+/* botões que só têm título: toque longo mostra o título (os que já têm dica de ferramenta ficam como estão) */
+var tTit = 0, engoleTit = false;
+document.addEventListener("pointerdown", function (e) {
+  engoleTit = false; clearTimeout(tTit);
+  if (e.pointerType === "mouse") return;
+  var b = e.target.closest && e.target.closest("button[title], [role=\"button\"][title]");
+  if (!b || b.hasAttribute("data-dica")) return;
+  var x0 = e.clientX, y0 = e.clientY;
+  function para(ev) { if (ev && ev.type === "pointermove" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return; clearTimeout(tTit); document.removeEventListener("pointermove", para, true); document.removeEventListener("pointerup", para, true); document.removeEventListener("pointercancel", para, true); }
+  tTit = setTimeout(function () {
+    var t = b.getAttribute("title"); if (!t) return;
+    TQ.aviso(t, 2200); engoleTit = true;
+  }, 550);
+  document.addEventListener("pointermove", para, true); document.addEventListener("pointerup", para, true); document.addEventListener("pointercancel", para, true);
+}, true);
+document.addEventListener("click", function (e) {
+  if (engoleTit) { engoleTit = false; e.stopPropagation(); e.preventDefault(); }   // o toque longo só mostra o nome
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passos 11 e 19: teclado virtual (visualViewport), atributos de teclado e foco
+   ========================================================================== */
+var vv = window.visualViewport, raizDoc = document.documentElement, ultimoTeclado = "";
+function ehCampoTexto(e) { return !!e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button|range|color|file|submit|reset)$/.test(e.type || ""); }
+function sincTeclado() {
+  if (!vv) return;
+  var ae = document.activeElement, t = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+  var on = t > 80 && ehCampoTexto(ae);
+  raizDoc.style.setProperty("--vv-h", Math.round(vv.height) + "px");
+  raizDoc.style.setProperty("--teclado", on ? t + "px" : "0px");
+  document.body.classList.toggle("tq-teclado", on);
+  var chave = on ? (t + "|" + (ae.id || ae.className || ae.tagName)) : "";
+  if (on && chave !== ultimoTeclado) setTimeout(function () { try { ae.scrollIntoView({ block: "center" }); } catch (x) {} }, 90);   // o campo nunca fica sob o teclado
+  ultimoTeclado = chave;
+}
+if (vv) { vv.addEventListener("resize", sincTeclado); vv.addEventListener("scroll", sincTeclado); }
+document.addEventListener("focusin", function () { setTimeout(sincTeclado, 120); });
+document.addEventListener("focusout", function () { setTimeout(sincTeclado, 120); });
+
+function dicasCampo(i) {
+  if (!i || (i.tagName !== "INPUT" && i.tagName !== "TEXTAREA")) return;
+  if (i.tagName === "INPUT" && !i.hasAttribute("enterkeyhint")) i.setAttribute("enterkeyhint", "done");
+  if (i.type === "number" && !i.hasAttribute("inputmode") && i.min !== "" && +i.min >= 0) i.setAttribute("inputmode", "decimal");   // sem teclado numérico quando há negativos
+  if (i.tagName === "INPUT" && i.type === "text" && !i.hasAttribute("autocapitalize")) { i.setAttribute("autocapitalize", "off"); i.setAttribute("spellcheck", "false"); }
+}
+["pointerdown", "focusin"].forEach(function (ev) { document.addEventListener(ev, function (e) { dicasCampo(e.target); }, true); });
+
+/* ==========================================================================
+   Entrega 4 — Passo 17: janelas flutuantes viram folha inferior; no celular não há arraste
+   ========================================================================== */
+document.addEventListener("pointerdown", function (e) {
+  if (!TQ.cel.matches) return;
+  var c = e.target.closest && e.target.closest(ARRASTO_CAB);
+  if (c && !e.target.closest("button")) e.stopPropagation();           // o código de arraste do aplicativo nem chega a rodar
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passo 21: instalar como aplicativo (o link é injetado só no toque)
+   ========================================================================== */
+[["manifest", "manifest.webmanifest"], ["apple-touch-icon", "icon-180.png"]].forEach(function (p) {
+  if (document.querySelector('link[rel="' + p[0] + '"]')) return;
+  var l = document.createElement("link"); l.rel = p[0]; l.href = p[1]; document.head.appendChild(l);
+});
+
+/* ==========================================================================
+   Entrega 4 — Passo 18 (SigJr): tutorial em memória
+   ========================================================================== */
+traduzPassos(window.PASSOS_TUTORIAL_MAPA);
+
+/* ==========================================================================
+   Entrega 4 — Passo 10: coordenadas do centro do mapa; primeiro toque mostra o exemplo
+   ========================================================================== */
+function coordsLigadas() { try { return localStorage.getItem("gisjr:coords") === "1"; } catch (x) { return false; } }
+function centroXY() {                                                    // o aplicativo mostra o ponto de um "mousemove": aqui, o centro
+  var m = TQ.map;
+  if (!m || acaoAtual || !coordsLigadas()) return;                        // com régua ou desenho em andamento, não interfere
+  m.fire("mousemove", { latlng: m.getCenter() });
+}
+if (window.L && L.Map) L.Map.addInitHook(function () {
+  var m = this;
+  m.on("moveend", function () { if (m === TQ.map) centroXY(); });
+  m.on("mouseout", function () { setTimeout(centroXY, 0); });             // depois do ouvinte do aplicativo, que apaga o texto
+});
+if (avisoEl) new MutationObserver(function () { if (/^Coordenadas ativadas/.test(avisoEl.textContent)) setTimeout(centroXY, 0); })
+  .observe(avisoEl, { childList: true, characterData: true, subtree: true });
+
+var armado = null;                                                       // 1º toque: mostra o exemplo/prévia; 2º toque: aplica
+document.addEventListener("click", function (e) {
+  if (!e.isTrusted || e.detail === 0) return;                             // teclado (detail 0) executa direto
+  var item = e.target.closest && e.target.closest("#mb-drop button, #proj-pop button.op");
+  if (!item) return;
+  if (armado === item) { armado = null; return; }
+  var tem = false;
+  if (item.matches("#proj-pop button.op")) {
+    item.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    var pv = $("proj-prev"); tem = !!(pv && !pv.hidden);
+  } else {
+    if (item.getAttribute("aria-describedby") !== "mb-tip") item.dispatchEvent(new MouseEvent("mouseenter"));
+    var tip = $("mb-tip"); tem = item.getAttribute("aria-describedby") === "mb-tip" && !!(tip && !tip.hidden);
+  }
+  if (tem) { armado = item; e.stopImmediatePropagation(); e.preventDefault(); } else armado = null;   // sem exemplo: executa já
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passo 11: tabela de atributos
+   ========================================================================== */
+var tabCorpo = $("tab-corpo");
+if (tabCorpo) new MutationObserver(function () {
+  var i = tabCorpo.querySelector("input.cel-ed");
+  if (!i || i._tqOk) return;
+  i._tqOk = true; i.setAttribute("enterkeyhint", "done");
+  var n = 0; try { n = +localStorage.getItem("tq:dica-edicao") || 0; } catch (x) {}
+  if (n < 3) { TQ.aviso("Toque fora da célula para salvar.", 3000); try { localStorage.setItem("tq:dica-edicao", String(n + 1)); } catch (x) {} }
+}).observe(tabCorpo, { childList: true, subtree: true });
+
+/* ==========================================================================
+   Entrega 4 — Passo 17: "+ Do mapa" com a folha recolhida
+   ========================================================================== */
+var doMapaAtivo = false;
+function fimDoMapa() {
+  if (!doMapaAtivo) return;
+  doMapaAtivo = false;
+  var lp = $("lp-janela"); if (lp) lp.classList.remove("tq-oculta");
+  TQ.acao(null);
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("#rsym-ct-add-from-click");
+  var m = TQ.map; if (!b || !m || doMapaAtivo) return;
+  var orig = m.once, pegou = null;
+  m.once = function (t, fn, c) {                                          // guarda o ouvinte que o aplicativo registra, para poder cancelar
+    if (t === "click" && !pegou) {
+      pegou = { c: c, fn: function (ev) { try { fn.call(c || this, ev); } finally { fimDoMapa(); } } };
+      return orig.call(m, t, pegou.fn, c);
+    }
+    return orig.apply(this, arguments);
+  };
+  setTimeout(function () {
+    delete m.once;                                                        // volta ao método original
+    if (!pegou) return;
+    doMapaAtivo = true;
+    var lp = $("lp-janela"); if (lp) lp.classList.add("tq-oculta");
+    TQ.acao({
+      mira: true, msg: "Toque no mapa para capturar o valor do pixel.",
+      cancela: function () { m.off("click", pegou.fn, pegou.c); fimDoMapa(); }
+    });
+  }, 0);
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passo 19: no toque o teclado só sobe quando a pessoa toca num campo
+   ========================================================================== */
+addEventListener("resize", alturaBarra);
+})();
+</script>
 </body>
 </html>

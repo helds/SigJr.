@@ -150,6 +150,18 @@ aside h2{font-size:17px;margin:0 0 10px}
 .gd.v b{left:9px;top:30px}
 .gd.h b{left:30px;top:9px}
 .gd.sel b,.gd:hover b,.gd.tmp b{display:block}
+/* Só celular e tablet: botão Régua (barra, à direita de Folha), guias na lateral esquerda e porcentagem de zoom opcional */
+.barra .grupo.grupo-pct,.barra #b-regua{display:none}
+@media (pointer:coarse){
+  .gd.v{width:34px;margin-left:-17px}.gd.v i{left:16px}.gd.sel.v i{left:15px}.gd.v b{left:22px}
+  .gd.h{height:34px;margin-top:-17px}.gd.h i{top:16px}.gd.sel.h i{top:15px}.gd.h b{top:22px}
+  .barra .grupo.grupo-pct{display:flex;padding-right:2px}
+  .barra #b-regua{display:flex}
+  .barra #b-pct[aria-pressed="true"],.barra #b-regua[aria-pressed="true"]{background:var(--agua-claro);border-color:var(--agua)}
+  body:not(.tq-pct) #zoom-chip{display:none}
+  .barra .grupo-tema .tema-lab{margin-left:6px}   /* Tutorial centrado entre as duas barrinhas (8px de cada lado) */
+  #folha-dialog #fo-guias{display:none!important}   /* "Linhas de guia" sai da janela Folha: a régua agora é o botão "Régua" da barra */
+}
 /* janela "Tamanho da folha": menu suspenso dos itens e opção das linhas de guia */
 #folha-dialog fieldset select{width:100%;padding:6px 8px;font:inherit;font-size:14px;border:2px solid var(--linha);border-radius:8px;background:var(--campo,var(--card));color:var(--tinta);cursor:pointer}
 #folha-dialog .fo-ajuda{display:block;margin-top:8px;font-size:12.5px;line-height:1.35;color:var(--tinta-2)}
@@ -610,6 +622,20 @@ html.hall .barra,html.hall .area,html.hall #export-overlay,html.hall #folha-over
 .it.travado .rot,#pagina.varios .rot{display:none!important}
 @media (pointer:coarse){.it .rot{width:34px;height:34px;margin:-17px 0 0 -17px}.it .rot::before{height:15px}.it .rot svg{width:18px;height:18px}}
 </style>
+<script id="toque-base">
+/* Base do modo toque (celular e tablet). No computador (mouse): toque e cel valem false, tol() devolve o valor de hoje e altura() devolve innerHeight. */
+window.TQ = (function () {
+  var toque = matchMedia("(pointer:coarse)");
+  var cel = matchMedia("(pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px)");
+  return {
+    toque: toque,   /* TQ.toque.matches: celular ou tablet (comportamento) */
+    cel: cel,       /* TQ.cel.matches: layout de celular, em pé ou deitado */
+    tol: function (desk, t) { return toque.matches ? t : desk; },
+    lim: function (pr) { return pr; },   /* limite de resolução do PNG: no computador devolve o valor de hoje */
+    altura: function () { return (toque.matches && window.visualViewport) ? visualViewport.height : innerHeight; }
+  };
+})();
+</script>
 </head>
 <body>
 <script>try{if(!new URLSearchParams(location.search).get("layout"))document.documentElement.classList.add("hall")}catch(e){}</script>
@@ -686,6 +712,7 @@ html.hall .barra,html.hall .area,html.hall #export-overlay,html.hall #folha-over
   <div class="grupo">
     <button class="b" id="b-modelos" type="button" title="Modelos de layout: escolha uma folha pronta, já com mapa, legenda, escala e textos no lugar"><svg><use href="#i-modelos"/></svg>Modelos</button>
     <button class="b" id="b-folha" type="button" title="Tamanho da folha: A4, A3, Carta, personalizado…"><svg><use href="#i-folha"/></svg>Folha</button>
+    <button class="b" id="b-regua" type="button" aria-pressed="false" title="Régua: mostra as réguas e os botões para criar guias"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10.5 8v4.5M14.5 8v3M18.5 8v4.5"/></svg>Régua</button>
   </div>
   <div class="grupo">
     <button class="b" data-add="mapa" type="button" title="Colocar o mapa na folha"><svg><use href="#i-mapa"/></svg>Mapa</button>
@@ -703,6 +730,9 @@ html.hall .barra,html.hall .area,html.hall #export-overlay,html.hall #folha-over
     <div class="dd" id="dd-distribuir"><button class="b" id="b-distribuir" type="button" title="Espalhar os itens escolhidos em passos iguais (segure Shift e clique para escolher vários)"><svg><use href="#o-di-hcen"/></svg>Distribuir</button><button class="dd-seta" type="button" data-menu="distribuir" aria-haspopup="menu" aria-label="Mais opções de Distribuir"></button></div>
     <div class="dd" id="dd-tamanho"><button class="b" id="b-tamanho" type="button" title="Deixar os itens escolhidos com o mesmo tamanho (segure Shift e clique para escolher vários)"><svg><use href="#o-re-estreito"/></svg>Redimensionar</button><button class="dd-seta" type="button" data-menu="tamanho" aria-haspopup="menu" aria-label="Mais opções de Redimensionar"></button></div>
   </div>
+  <div class="grupo grupo-pct">
+    <button class="b" id="b-pct" type="button" aria-pressed="false" title="Mostrar ou esconder a porcentagem de zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="7" r="2.6"/><circle cx="17" cy="17" r="2.6"/><path d="M19 5L5 19"/></svg>Mostrar %</button>
+  </div>
   <div class="grupo grupo-tema">
     <button class="b" id="b-tutorial" type="button" title="Abrir o tutorial: explica cada ferramenta com balões"><svg><use href="#i-ajuda"/></svg>Tutorial</button>
     <label class="tema-lab"><select class="tema-sel" aria-label="Tema de cores"><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="oceano">Oceano</option><option value="ameixa">Ameixa</option><option value="brasa">Brasa</option></select></label>
@@ -715,7 +745,7 @@ html.hall .barra,html.hall .area,html.hall #export-overlay,html.hall #folha-over
     <div class="abas" role="tablist"><button type="button" role="tab" data-aba="prop" class="on" aria-selected="true">Propriedades</button><button type="button" role="tab" data-aba="cam" aria-selected="false">Camadas</button></div>
     <aside class="prop" id="prop"></aside>
     <aside class="prop" id="camadas" hidden>
-      <div class="cam-topo"><h2>Camadas da folha</h2><button class="mini" id="cam-todos" type="button" title="Mostrar ou esconder todos os itens">Todos</button></div>
+      <div class="cam-topo"><h2>Camadas da folha</h2></div>
       <div class="cam-cab"><span class="c-olho" title="Mostrar/esconder"><svg aria-hidden="true"><use href="#i-olho"/></svg></span><span class="c-trava" title="Travar"><svg aria-hidden="true"><use href="#i-trava"/></svg></span><span class="c-nome">Item</span></div>
       <div id="lista-itens-caixa"><ul id="lista-itens"></ul></div>
       <p class="vazio" style="font-size:14px;margin-top:8px">Arraste para mudar a ordem: o que está em cima da lista fica na frente na folha. Olho esconde o item; cadeado impede de mexer nele.</p>
@@ -2717,6 +2747,7 @@ function gravar(){
     return true;
   }catch(err){return false}
 }
+if(TQ.toque.matches)TQ.rascunho=function(){if(!lid||!itens.length)return null;return{nome:nomeLay,prox:prox,itens:itens.map(function(i){var o={};for(var p in i)if(p[0]!=="_")o[p]=i[p];return o}),folha:{w:W,h:H},guias:guias.map(function(g){return{id:g.id,o:g.o,p:g.p}}),temAlt:temAlteracao()}};
 /* remove da lista os layouts que ficaram sem nenhum item (o aberto agora, se houver, fica até sair dele) */
 function limparVazios(exceto){
   var l=lerLays(),fora=[];
@@ -2851,7 +2882,7 @@ function pegar(e,it,modo,dir){
   var al=alvosSnap(it.id);
   try{el.setPointerCapture(e.pointerId)}catch(x){}
   function mv(ev){
-    var dx=(ev.clientX-x0)/k,dy=(ev.clientY-y0)/k,lim=SNAP_PX/k,ima=!ev.altKey; /* segurar Alt solta o ímã */
+    var dx=(ev.clientX-x0)/k,dy=(ev.clientY-y0)/k,lim=SNAP_PX/k,ima=!(ev.altKey||TQ.imaOff); /* segurar Alt solta o ímã */
     if(gi&&modo!=="m"){var c=Math.cos(-gi),s=Math.sin(-gi),rx=dx*c-dy*s,ry=dx*s+dy*c;dx=rx;dy=ry}
     if(modo!=="m"&&gi){ /* redimensionar girado: o lado oposto da alça fica parado na folha (sem ímã) */
       var hw=o.w/2,hh=o.h/2,l=-hw,r=hw,t=-hh,b=hh;
@@ -2992,10 +3023,10 @@ function pegarPonta(e,it,qual){
   function mv(ev){
     var r=pg.getBoundingClientRect(),px=(ev.clientX-r.left)/k,py=(ev.clientY-r.top)/k,lim=SNAP_PX/k,vx=[],hy=[];
     px=Math.max(0,Math.min(W,px));py=Math.max(0,Math.min(H,py));
-    if(ev.shiftKey){ /* Shift: trava em ângulos de 45° */
+    if(ev.shiftKey||TQ.travaAng){ /* Shift: trava em ângulos de 45° */
       var ddx=px-fx,ddy=py-fy,d=Math.sqrt(ddx*ddx+ddy*ddy),a=Math.round(Math.atan2(ddy,ddx)/(Math.PI/4))*(Math.PI/4);
       px=Math.max(0,Math.min(W,fx+d*Math.cos(a)));py=Math.max(0,Math.min(H,fy+d*Math.sin(a)));limpaGuias();
-    }else if(!ev.altKey){ /* Alt solta o ímã */
+    }else if(!(ev.altKey||TQ.imaOff)){ /* Alt solta o ímã */
       var sx=menorDelta([px],al.xs,lim),sy=menorDelta([py],al.ys,lim);
       if(sx!==null)px=Math.max(0,Math.min(W,px+sx));
       if(sy!==null)py=Math.max(0,Math.min(H,py+sy));
@@ -3024,14 +3055,14 @@ function pegarGiro(e,it){
   function mv(ev){
     var d=ang(ev)-a0;
     if(linha){
-      if(ev.shiftKey)d=Math.round((l0+d)/15)*15-l0;
+      if(ev.shiftKey||TQ.travaAng)d=Math.round((l0+d)/15)*15-l0;
       var rd=d*Math.PI/180,c=Math.cos(rd),s=Math.sin(rd);
       function R(x,y){var dx=x-cx,dy=y-cy;return[cx+dx*c-dy*s,cy+dx*s+dy*c]}
       var A=R(P.x1,P.y1),B=R(P.x2,P.y2);
       if(A[0]<0||A[0]>W||A[1]<0||A[1]>H||B[0]<0||B[0]>W||B[1]<0||B[1]>H)return; /* a linha não sai da folha */
       linhaAjusta(it,A[0],A[1],B[0],B[1]);pos(it);desenhaConteudo(it);if(typeof linhaPosAlcas==="function")linhaPosAlcas(it);atualizaEscalas();return;
     }
-    var g=g0+d;g=ev.shiftKey?Math.round(g/15)*15:Math.round(g);
+    var g=g0+d;g=(ev.shiftKey||TQ.travaAng)?Math.round(g/15)*15:Math.round(g);
     g=((g+540)%360)-180; /* mantém entre -180° e 180°, como o controle "Girar" */
     it.giro=g;estilo(it);
     var sl=$("p-giro");if(sl){sl.value=g;if(sl.previousElementSibling)sl.previousElementSibling.textContent="Girar: "+g+"°"}
@@ -4079,6 +4110,7 @@ $("prop").addEventListener("click",function(e){
   });
 })();
 
+if(TQ.toque.matches)TQ.lgMover=function(id,tid,depois){var it=getIt(sel);if(!it||it.t!=="legenda"||id===tid)return;var ids=lgOrdenadas(it,snap.camadas.filter(function(x){return x.visible})).map(function(x){return x.id});it.lgOrdem=lgNovaOrdem(ids,id,tid,depois);desenhaConteudo(it);agendar();props()};
 /* ---------- opções do item de mapa (vindas do layout completo) ---------- */
 function painelMexer(it){
   var on=!!it.mexer;
@@ -5820,6 +5852,7 @@ function carregarHtmlToImage(){
 }
 function exportarPDF(){
   fecharExport();prepararExport();
+  if(TQ.pdf)return TQ.pdf({W:W,H:H,nome:nomeLay,fn:carregarHtmlToImage});
   aviso("Na janela que abrir, escolha \"Salvar como PDF\".",3500);
   setTimeout(function(){window.print()},300);
 }
@@ -5831,7 +5864,7 @@ function exportarPNG(){
     return new Promise(function(r){setTimeout(r,500)}).then(function(){
       // Renderização feita pelo próprio navegador (SVG/foreignObject): o mapa sai igual ao da tela.
       return h.toBlob($("pagina"),{
-        pixelRatio:Math.max(0.5,Math.min(3,Math.max(2,window.devicePixelRatio||2),8000/Math.max(W,H))), /* folhas grandes (A0…) não passam de ~8000 px no lado maior */
+        pixelRatio:TQ.lim(Math.max(0.5,Math.min(3,Math.max(2,window.devicePixelRatio||2),8000/Math.max(W,H))),W,H), /* folhas grandes (A0…) não passam de ~8000 px no lado maior */
         width:W,height:H,backgroundColor:"#ffffff",
         style:{transform:"none",boxShadow:"none"},
         filter:function(el){return !(el.classList&&(el.classList.contains("al")||el.classList.contains("lh")||el.classList.contains("rot")||el.classList.contains("halo")||el.classList.contains("smart-guide")||el.classList.contains("smart-guide-point")))}
@@ -5840,6 +5873,7 @@ function exportarPNG(){
   }).then(function(blob){
     if(!blob){aviso("Não deu para gerar a imagem.");return}
     var nome=String(nomeLay||"layout").replace(/[\\\/:*?"<>|]+/g,"_").trim()||"layout";
+    if(TQ.entrega&&TQ.entrega(blob,nome+".png","image/png"))return;
     var url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=nome+".png";document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url)},10000);
@@ -6325,6 +6359,7 @@ function guiasLiga(grava){
   $("palco").classList.toggle("reguas",gVis);
   if(grava){try{localStorage.setItem("mapinha:layout:guias-vis",gVis?"1":"0")}catch(e){}}
   if(!gVis&&gSel.length){gSel=[];marcar();props()}
+  if(window.TQ&&TQ.reguaMuda)TQ.reguaMuda(gVis);
   ajustar();
 }
 function gUiFolha(){
@@ -6411,6 +6446,20 @@ function reguaPega(e,o){
 }
 $("rg-h").addEventListener("pointerdown",function(e){reguaPega(e,"h")});
 $("rg-v").addEventListener("pointerdown",function(e){reguaPega(e,"v")});
+/* celular/tablet: botão "Régua" e criação de guia por botão. A régua da esquerda encosta na borda da tela, onde o
+   sistema usa o gesto de voltar; por isso a guia nasce no meio da parte visível da folha e é arrastada de lá. */
+if(window.TQ){
+  TQ.reguaVis=function(){return gVis};
+  TQ.reguaLiga=function(on){gVis=!!on;guiasLiga(true);gUiFolha()};
+  TQ.novaGuia=function(o){
+    if(!gVis){gVis=true;guiasLiga(true);gUiFolha()}
+    var d=dimPalco(),len=o==="v"?W:H,ini=o==="v"?vz.tx:vz.ty,fim=ini+len*k,max=o==="v"?d.w:d.h;
+    var a=Math.max(RT,ini),b=Math.min(max,fim),c=b>a?(a+b)/2:(ini+fim)/2;
+    var g={id:gNovoId(),o:o,p:Math.max(0,Math.min(len,Math.round((c-ini)/k)))};
+    guias.push(g);gSel=[g.id];gSelMudou();guiasDesenha();gUiFolha();
+    aviso("Guia criada no meio. Arraste a linha para posicionar.",3200);
+  };
+}
 /* mover: arrastar a guia (as outras guias escolhidas vão junto); soltar sobre a régua apaga */
 function gArrasta(e,el,g,reduz){
   var pl=$("palco"),x0=e.clientX,y0=e.clientY,mover=gSel.map(guiaPorId).filter(Boolean),orig={},moveu=false,sobre=false;
@@ -6944,6 +6993,7 @@ function moverNaPilha(mid,tid,depois){
   var nx=itens[at+1];$("pagina").insertBefore(mov._el,nx?nx._el:null);
   listaItens();atualizaEscalas();agendar();aviso("\""+nomeItem(mov)+"\" mudou de lugar.",1600);
 }
+if(TQ.toque.matches){TQ.mover=moverNaPilha;TQ.apagar=function(id){var it=getIt(id);if(it)apagarItem(it)}}
 (function(){
   var ul=$("lista-itens"),wrap=$("lista-itens-caixa"),drag=null,linha=null;
   function linhaDe(t){var e=t&&t.nodeType===1?t:(t&&t.parentElement);return e?e.closest("li[data-id]"):null}
@@ -6989,11 +7039,6 @@ function moverNaPilha(mid,tid,depois){
     if(e.target.dataset.v){it.visible=e.target.checked;aplicaVis(it);atualizaEscalas();listaItens();agendar()}
     else if(e.target.dataset.l){it.locked=e.target.checked;aplicaTrava(it);listaItens();agendar()}
   });
-  $("cam-todos").onclick=function(){
-    var algum=itens.some(function(i){return i.visible!==false});
-    itens.forEach(function(i){i.visible=!algum;aplicaVis(i)});
-    atualizaEscalas();listaItens();agendar();
-  };
   document.querySelectorAll(".abas button").forEach(function(b){b.onclick=function(){aba(b.dataset.aba)}});
 })();
 /* mantém a lista em dia e volta para Propriedades ao pegar um item na folha */
@@ -7719,9 +7764,12 @@ preparar();
 })();
 </script>
 <style id="mobile-vertical">
-/* Só celular: toque + tela estreita. Desktop (mouse) nunca entra aqui. */
-@media (pointer:coarse) and (max-width:900px){
-  html,body{height:100dvh}
+/* Só celular, em pé ou deitado: toque + tela estreita ou baixa. Desktop (mouse) nunca entra aqui. */
+@media (pointer:coarse) and (max-width:900px),(pointer:coarse) and (max-height:500px){
+  /* html mede a tela inteira; o body cabe dentro do miolo do html (que já reserva a área segura de cima e de baixo).
+     Com 100dvh no body ele vazava por baixo e a gaveta ficava colada na borda, sob o tracinho do sistema (igual ao index: body 100%). */
+  html{height:100dvh}
+  body{height:100%}
   body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
   /* barra: uma linha rolável em vez de grade de 6 linhas */
   .barra{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:2px;padding:6px 8px;flex:none;scrollbar-width:thin}
@@ -7729,14 +7777,14 @@ preparar();
   .barra .dd,.barra .tema-lab{flex:none}
   .grupo-tema{margin-left:0}
   /* folha ocupa o que sobra; propriedades sempre visíveis embaixo */
-  .area{position:relative;grid-template-rows:minmax(0,1fr) 46px;min-height:0}
+  .area{position:relative;grid-template-rows:minmax(0,1fr) 52px;min-height:0}
   /* Propriedades/Camadas: gaveta inferior retrátil (recolhida mostra só as abas) */
-  .dir{position:absolute;left:0;right:0;bottom:0;z-index:1100;max-height:60dvh;border-top:2px solid var(--linha);border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.2);transform:translateY(calc(100% - 46px));transition:transform .2s}
+  .dir{position:absolute;left:0;right:0;bottom:0;z-index:1100;max-height:60dvh;border-top:2px solid var(--linha);border-radius:14px 14px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.2);transform:translateY(calc(100% - 52px));transition:transform .2s}
   .dir.aberta{transform:none}
   .abas{align-items:stretch}
-  .abas button{min-height:44px}
-  .abas::after{content:"\25B2";flex:none;align-self:center;padding:0 16px;font-size:14px;color:var(--agua)}
-  .dir.aberta .abas::after{content:"\25BC"}
+  .abas button{min-height:50px;font-size:17px;font-weight:700}
+  .abas::after{content:"";flex:none;align-self:center;margin:0 16px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:10px solid var(--agua)}
+  .dir.aberta .abas::after{border-bottom:0;border-top:10px solid var(--agua)}
   aside.prop{max-height:none}
   #zoom-chip{padding:10px 14px}
   .it .al::after{inset:-12px}
@@ -7759,7 +7807,7 @@ preparar();
 </style>
 <script>
 /* celular: tocar nas abas abre a gaveta; tocar na aba ativa (ou na seta) fecha */
-(function(){var mq=matchMedia("(pointer:coarse) and (max-width:900px)"),d=document.querySelector(".dir"),ab=d&&d.querySelector(".abas");
+(function(){var mq=window.TQ?TQ.cel:matchMedia("(pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px)"),d=document.querySelector(".dir"),ab=d&&d.querySelector(".abas");
 if(!ab)return;
 ab.addEventListener("click",function(e){if(!mq.matches)return;var b=e.target.closest("button"),on=b&&b.classList.contains("on");
 if(!d.classList.contains("aberta"))d.classList.add("aberta");else if(!b||on)d.classList.remove("aberta")},true)})();
@@ -7824,6 +7872,718 @@ document.addEventListener("pointerdown",function(e){
   arma(e,menuUnico);
 },true);
 
+})();
+</script>
+<style id="toque-css">
+/* ==========================================================================
+   Modo toque (celular e tablet). TUDO aqui está dentro de @media (pointer:coarse):
+   o computador (mouse) não é afetado. As regras originais continuam como estão.
+   ========================================================================== */
+
+/* Passo 2: dvh no lugar de vh (a barra de endereço do celular não corta mais o rodapé) */
+@media (pointer:coarse){
+  #lista-itens-caixa{max-height:60dvh}
+  #color-picker-popover{max-height:calc(100dvh - 16px)}
+  #folha-dialog,#modelos-dialog{max-height:calc(100dvh - 24px)}
+  #tur-bal .tur-txt{max-height:calc(100dvh - 200px)}
+}
+
+/* Passo 3: alvos de toque de pelo menos 44 px, e sem zoom de duplo toque nas barras e listas */
+@media (pointer:coarse){
+  .dd-seta{min-width:44px}
+  /* guias: área de toque de 29 px, com a linha visível no mesmo lugar (centro) */
+  .gd.v{width:29px;margin-left:-14px}
+  .gd.h{height:29px;margin-top:-14px}
+  .gd.v i{left:14px}
+  .gd.h i{top:14px}
+  .gd.sel.v i{left:13px}
+  .gd.sel.h i{top:13px}
+  /* setas da escala: duas empilhadas, 22 + 22 px */
+  .esc-wrap #p-esc{padding-right:46px}
+  .esc-wrap .esc-setas{right:4px}
+  .esc-wrap .esc-seta{width:36px;height:22px;line-height:22px;font-size:12px}
+  button,#lista-itens li,.cam-cab,label{touch-action:manipulation}
+}
+
+/* Passo 4: barra de ferramentas mais baixa no celular (em pé e deitado).
+   O Layout não tem cabeçalho na tela principal; a barra já era uma linha rolável (mobile-vertical).
+   Aqui ela só fica mais baixa. Mesmo seletor `.barra .b` do mobile-vertical, que vem antes. */
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px){
+  .barra{padding:4px 8px}
+  .barra .b{min-width:64px;height:56px;padding:4px 6px;font-size:12px}
+  .barra .b svg{width:22px;height:22px}
+}
+
+/* ==========================================================================
+   Entrega 3 (passos 12 a 15). Tudo dentro de @media (pointer:coarse).
+   ========================================================================== */
+
+/* Passo 12: alça de 44 px para reordenar (lista de itens e legenda) */
+@media (pointer:coarse){
+  #lista-itens li .tq-alca{flex:none;min-width:44px;min-height:44px;display:inline-flex;align-items:center;
+    justify-content:center;color:var(--agua);font-size:22px;line-height:1;touch-action:none;user-select:none}
+  #lista-itens li .tq-lixo{flex:none;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:#c0392b;
+    display:inline-flex;align-items:center;justify-content:center}
+  #lista-itens li .tq-lixo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  #lista-itens li .tq-lixo:active{background:var(--agua-claro)}
+  .cam-cab::before,.cam-cab::after{content:"";flex:none;width:44px}   /* mesma largura da alça e da lixeira, para o cabeçalho alinhar com as colunas */
+  #lista-itens li.tq-cima{box-shadow:inset 0 3px 0 0 var(--agua)}
+  #lista-itens li.tq-baixo{box-shadow:inset 0 -3px 0 0 var(--agua)}
+  .lgrow .lg-alca{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+    touch-action:none;user-select:none}
+}
+
+/* Passo 13: gaveta de ferramentas (canto direito), zoom, modos e pílula de seleção */
+@media (pointer:coarse){
+  #tq-dock{position:absolute;right:12px;bottom:64px;z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+  #tq-dock button{pointer-events:auto;min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+    border:2px solid var(--linha);border-radius:10px;background:var(--papel);color:var(--tinta);font:inherit;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  #tq-dock button svg{width:24px;height:24px;display:block;pointer-events:none}
+  /* duas colunas no canto: Guias (esquerda) e ferramentas com a seta (direita); cada gaveta abre para cima do seu botão */
+  #tq-dock{bottom:10px;flex-direction:row;align-items:flex-end;gap:6px}   /* posição onde ficava a porcentagem de zoom */
+  body.tq-pct #tq-dock{bottom:64px}                                       /* porcentagem ligada: ela volta ao canto e os botões sobem */
+  #tq-colg,#tq-colf{position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  #tq-colg>#tq-gavetag,#tq-colf>#tq-gaveta{position:absolute;right:0;bottom:50px}
+  #tq-dock #tq-gbtn{display:none;color:var(--agua)}
+  body.tq-regua #tq-dock #tq-gbtn{display:inline-flex}
+  #tq-dock #tq-gbtn[aria-expanded="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
+  #tq-gaveta,#tq-gavetag{display:flex;flex-direction:column;align-items:flex-end;gap:6px;opacity:0;visibility:hidden;transform:translateY(14px);
+    transition:opacity .18s ease,transform .22s ease,visibility 0s linear .22s}
+  #tq-gaveta.aberta,#tq-gavetag.aberta{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+  #tq-gaveta button[aria-pressed="true"]{background:var(--agua);border-color:var(--agua);color:#fff}
+  #tq-sep{width:24px;height:2px;border-radius:1px;background:var(--linha);margin:2px 0;align-self:center}
+  #tq-puxador{color:var(--agua)}
+  #tq-puxador svg{transition:transform .22s ease}
+  #tq-puxador[aria-expanded="true"] svg{transform:rotate(180deg)}
+  @media (prefers-reduced-motion:reduce){#tq-gaveta,#tq-gavetag,#tq-puxador svg{transition:none}}
+  #tq-pill{position:fixed;z-index:9800;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);
+    display:flex;align-items:center;gap:8px;padding:5px 5px 5px 16px;background:var(--tinta);color:var(--papel);
+    border-radius:999px;font-size:15px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #tq-pill button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--agua);color:#fff;font:inherit;font-weight:700}
+  body:has(#gj-pill) #tq-pill{top:calc(60px + env(safe-area-inset-top,0px))}
+
+@media (pointer:coarse) and (max-height:500px){
+  #tq-dock{flex-direction:row;align-items:flex-end}
+  #tq-gaveta{flex-direction:row;align-items:center;transform:translateX(14px)}
+  #tq-sep{width:2px;height:28px;margin:0 2px}
+  #tq-colf>#tq-gaveta{right:50px;bottom:0}                  /* celular deitado: as ferramentas abrem para a esquerda da seta */
+  body.tq-regua #tq-colf>#tq-gaveta{right:100px}            /* e passam do botão Guias */
+  #tq-puxador svg{transform:rotate(-90deg)}
+  #tq-puxador[aria-expanded="true"] svg{transform:rotate(90deg)}
+}
+}
+
+/* Passo 14: rascunho */
+@media (pointer:coarse){
+  #tq-rasc{position:fixed;z-index:20000;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;
+    align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--tinta);color:var(--papel);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #tq-rasc p{margin:0;flex:1 1 200px;font-size:15px}
+  #tq-rasc button,#tq-entrega button{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--agua);color:#fff;font:inherit;font-weight:700}
+  #tq-rasc button.sec,#tq-entrega button.sec{background:transparent;border:2px solid var(--papel);color:var(--papel)}
+}
+
+/* Passo 15: folha de entrega do arquivo exportado */
+@media (pointer:coarse){
+  #tq-entrega{position:fixed;z-index:20000;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));border-radius:14px 14px 0 0;background:var(--tinta);color:var(--papel);
+    box-shadow:0 -4px 14px rgba(0,0,0,.3)}
+  #tq-entrega p{margin:0;flex:1 1 100%;font-size:15px;word-break:break-word}
+}
+
+/* ==========================================================================
+   Entrega 4 (passos 16, 17, 18, 19 e 20)
+   ========================================================================== */
+@media (pointer:coarse) {
+  #tur-bal .tur-txt { text-align: left; }                                    /* Passo 18: balão do tutorial sem justificar */
+  .tq-oculta { display: none !important; }
+}
+
+/* Passo 16: tablet (e celular grande) — barra de uma linha rolável, em vez da grade de várias linhas */
+@media (pointer:coarse) and (min-width:901px) and (max-width:1240px) and (min-height:501px) {
+  .barra { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 6px 8px; flex: none; scrollbar-width: thin; }
+  .barra .b { flex: none; min-width: 68px; height: 60px; padding: 4px 6px; font-size: 13px; }
+  .barra .dd, .barra .tema-lab { flex: none; }
+  .grupo-tema { margin-left: 0; }
+}
+/* Passo 16: celular deitado — só ícones (o nome aparece na dica, por toque longo) e gaveta mais baixa */
+@media (pointer:coarse) and (max-height:500px) {
+  .barra .b { font-size: 0; min-width: 52px; height: 48px; gap: 0; }
+  .barra .b svg { width: 24px; height: 24px; }
+  .barra #b-tutorial { font-size: 11px; }
+  .dir { max-height: 50dvh; }
+}
+
+/* Barras separadoras entre as seções da barra de ferramentas também no celular (igual ao desktop e ao index).
+   A regra de max-width:1240px deixa .grupo em display:contents e zera a borda; aqui os grupos voltam a existir
+   e a divisória (2px, cor --linha) reaparece entre eles e entre Tutorial e Tema. Mesmas condições dos passos acima. */
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px),
+       (pointer:coarse) and (min-width:901px) and (max-width:1240px) and (min-height:501px) {
+  .barra .grupo { display: flex; gap: 2px; flex: none; }
+  .barra .grupo + .grupo { margin-left: 6px; padding-left: 8px; border-left: 2px solid var(--linha); }
+  .barra .grupo-tema .tema-lab { padding-left: 8px; border-left: 2px solid var(--linha); }
+}
+
+/* Passo 17: seletor de cor e janela da grade com alvos de toque maiores */
+@media (pointer:coarse) {
+  #color-picker-popover .cp-sv-row { height: 34px; }
+  #color-picker-popover .cp-sv-handle { height: 40px; top: -3px; }
+  #color-picker-popover .cp-close, #grid-dialog .gd-close, #folha-dialog .fo-close, #modelos-dialog .mdl-close { width: 44px; height: 44px; }
+  #color-picker-popover button { min-height: 44px; }
+}
+/* Passos 17 e 20: celular — folha inferior fixa */
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) {
+  #color-picker-overlay #color-picker-popover, #grid-dialog {
+    left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important;
+    width: auto !important; max-width: none !important; height: auto !important; max-height: 80dvh !important;
+    border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  #color-picker-popover .cp-header, #grid-dialog .gd-header { min-height: 48px; cursor: default; }
+  #folha-overlay, #modelos-overlay { align-items: flex-end; padding: 0; }
+  #folha-dialog, #modelos-dialog { width: 100%; max-width: none; max-height: 92dvh; border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #folha-dialog .fo-corpo { flex-direction: column; }
+  #folha-dialog .fo-lista { flex: none; }
+  #folha-dialog .fo-lado { min-width: 0; }
+  body.tq-teclado #grid-dialog { bottom: var(--teclado, 0px) !important; max-height: calc(var(--vv-h, 100dvh) - 8px) !important; }
+  body.tq-teclado .dir.aberta { bottom: var(--teclado, 0px); max-height: calc(var(--vv-h, 100dvh) - 60px); }
+}
+
+/* Gaveta fechada no celular: fica realmente escondida (a página não rola até ela e nada recebe foco) */
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) {
+  .area { overflow: hidden; }
+  .dir > :not(.abas) { visibility: hidden; transition: visibility 0s linear .2s; }
+  .dir.aberta > :not(.abas) { visibility: visible; transition-delay: 0s; }
+  .dir .abas { touch-action: none; }
+}
+
+/* O aviso temporário nunca captura toques: ele aparece sobre a folha e engolia toques em itens */
+@media (pointer:coarse) { #aviso-t { pointer-events: none; } }
+
+/* Passos 19 e 20: avisos acima da alça da gaveta e do teclado */
+@media (pointer:coarse) {
+  :root { --alca: 0px; }
+  #aviso-t { bottom: calc(var(--alca) + 20px + env(safe-area-inset-bottom, 0px)); }
+  body.tq-teclado #aviso-t { bottom: calc(var(--teclado, 0px) + 20px); }
+  body.tq-teclado #folha-overlay, body.tq-teclado #modelos-overlay { padding-bottom: var(--teclado, 0px); }
+  body.tq-teclado #folha-dialog, body.tq-teclado #modelos-dialog { max-height: calc(var(--vv-h, 100dvh) - 8px); }
+}
+@media (pointer:coarse) and (max-width:900px), (pointer:coarse) and (max-height:500px) { :root { --alca: 52px; } }
+</style>
+<script id="toque-js">
+/* ==========================================================================
+   Modo toque (celular e tablet): Entrega 3 (passos 12 a 15).
+   Só roda com (pointer:coarse). No computador este bloco não registra nenhum ouvinte e não cria nenhum elemento.
+   O script principal é fechado: aqui só se age pela interface e pelos ganchos TQ.* que ele expõe.
+   ========================================================================== */
+(function () {
+if (!(window.TQ && TQ.toque && TQ.toque.matches)) return;
+
+var $ = function (i) { return document.getElementById(i); };
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function btn(txt, cls, aria) { var b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); return b; }
+var tAv;
+function aviso(t, ms) {                                           // mesmo aviso do aplicativo (a função dele é interna)
+  var e = $("aviso-t"); if (!e) return;
+  e.textContent = t; e.classList.add("on"); clearTimeout(tAv);
+  tAv = setTimeout(function () { e.classList.remove("on"); }, ms || 2800);
+}
+function semAviso() { var e = $("aviso-t"); clearTimeout(tAv); if (e) e.classList.remove("on"); }
+
+/* ==========================================================================
+   Entrega 4 — Passo 18 (Layout): dicionário de textos sem mouse e sem teclado
+   ========================================================================== */
+TQ.aviso = aviso;
+var TROCAS = [
+  ["(segure Shift e clique para escolher vários)", "(use o ícone de selecionar vários para escolher vários)"],
+  ["Girar (Shift: de 15° em 15°)", "Girar"],
+  ["Para escolher vários itens, segure Shift e clique neles.", "Para escolher vários itens, toque no ícone de selecionar vários e depois neles."],
+  ["Item copiado. Use Ctrl+V ou o botão Colar.", "Item copiado. Use o botão Colar."],
+  ["(segure Shift e clique neles)", "(use o ícone de selecionar vários)"],
+  ["(segure Shift e clique)", "(use o ícone de selecionar vários)"],
+  ["Para igualar tamanhos, segure Shift e clique em 2 ou mais.", "Para igualar tamanhos, use o ícone de selecionar vários e toque em 2 ou mais."],
+  ["Ctrl ou Shift + clique escolhe várias guias para usar Alinhar", "Use o ícone de selecionar vários para escolher várias guias e usar Alinhar"],
+  ["(Ctrl ou Shift + clique)", "(use o ícone de selecionar vários)"],
+  ["Ligado: arraste para deslocar o mapa e use a roda do mouse para o zoom. Com Ctrl apertado o zoom fica mais fino.", "Ligado: arraste com um dedo para deslocar o mapa e use a pinça para o zoom."],
+  [" Segure Shift para travar em ângulos de 45°.", ""],
+  [" Ctrl+Z desfaz.", " Toque em Desfazer para voltar."],
+  ["(dá para voltar com Ctrl+Z)", "(toque em Desfazer para voltar)"],
+  ["Clique duas vezes para usar direto.", "Toque duas vezes para usar direto."],
+  /* tutorial */
+  ["<b>Próximo</b> (ou a seta → do teclado) avança;", "Toque em <b>Próximo</b> para avançar;"],
+  ["<b>Pular tutorial</b> (ou a tecla Esc) sai.", "Toque em <b>Pular tutorial</b> para sair."],
+  ["Use a <b>roda do mouse</b> (ou a pinça no celular) para", "Use a <b>pinça</b> (dois dedos) para"],
+  ["<b>Arraste o fundo</b> (ou segure <b>Espaço</b> e arraste) para", "<b>Arraste o fundo</b> com um dedo para"],
+  [" Atalhos:</p><ul><li><b>Ctrl+Z</b>: desfazer;</li><li><b>Ctrl+Y</b>: refazer.</li></ul>", "</p>"],
+  [" Atalhos:</p><ul><li><b>Ctrl+]</b>: levantar (com Shift, trazer para a frente);</li><li><b>Ctrl+[</b>: baixar (com Shift, enviar para trás).</li></ul>", "</p>"],
+  ["Para escolher vários itens, segure <b>Shift</b> e clique neles;", "Para escolher vários itens, toque no <b>ícone de selecionar vários</b> e depois neles;"],
+  ["<li><b>Shift+clique</b> escolhe vários itens;</li><li><b>Ctrl+C</b> e <b>Ctrl+V</b> copiam e colam;</li>", "<li>O <b>ícone de selecionar vários</b> escolhe vários itens;</li>"]
+];
+function traduz(t) { TROCAS.forEach(function (p) { t = t.split(p[0]).join(p[1]); }); return t; }
+TQ.traduz = traduz;
+
+var avisoEl = $("aviso-t");
+if (avisoEl) new MutationObserver(function () {
+  var n = traduz(avisoEl.textContent);
+  if (n !== avisoEl.textContent) avisoEl.textContent = n;                 // só escreve se mudou (evita laço)
+}).observe(avisoEl, { childList: true, characterData: true, subtree: true });
+var propEl = $("prop");
+if (propEl) new MutationObserver(function () {                            // o painel é refeito a cada seleção
+  var w = document.createTreeWalker(propEl, NodeFilter.SHOW_TEXT, null), n, l = [];
+  while ((n = w.nextNode())) if (RX_TECLA.test(n.nodeValue)) l.push(n);
+  l.forEach(function (t) { var v = traduz(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; });
+}).observe(propEl, { childList: true, subtree: true });
+
+var qs = new URLSearchParams(location.search), mapaId = qs.get("mapa") || "", lid = qs.get("layout") || "", GRUPO = mapaId || "solto";
+var palco = $("palco");
+
+/* ==========================================================================
+   Passo 12 — Reordenar sem arrastar com o mouse: alça de 44 px, arrasto por toque
+   ========================================================================== */
+function arrasto(c) {
+  c.raiz.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "mouse") return;                        // com mouse continua o arrastar nativo
+    var h = e.target.closest && e.target.closest(c.alca); if (!h) return;
+    var row = h.closest(c.linha); if (!row) return;
+    e.preventDefault(); e.stopPropagation();
+    row.draggable = false;                                         // evita o arrastar nativo do navegador
+    var id = c.id(row), alvo = null, depois = false, cx = e.clientX, cy = e.clientY, raf = 0, ativo = true;
+    row.classList.add("arrastando");
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+    function limpa() { Array.prototype.forEach.call(c.raiz.querySelectorAll(c.linha), function (r) { r.classList.remove(c.cima, c.baixo); }); }
+    function marca() {
+      var o = document.elementFromPoint(cx, cy), r = o && o.closest ? o.closest(c.linha) : null;
+      limpa(); alvo = null;
+      if (r && c.raiz.contains(r) && c.id(r) !== id) {
+        var b = r.getBoundingClientRect(), acima = cy < b.top + b.height / 2;
+        depois = c.depois(acima); alvo = r; r.classList.add(acima ? c.cima : c.baixo);
+      }
+    }
+    function passo() {                                             // rola a lista quando o dedo chega perto da borda
+      if (!ativo) return;
+      var s = c.rolagem(row);
+      if (s) { var b = s.getBoundingClientRect(); if (cy < b.top + 36) s.scrollTop -= 10; else if (cy > b.bottom - 36) s.scrollTop += 10; }
+      marca(); raf = requestAnimationFrame(passo);
+    }
+    function mv(ev) { cx = ev.clientX; cy = ev.clientY; }
+    function fim(ev, cancela) {
+      ativo = false; cancelAnimationFrame(raf); limpa(); row.classList.remove("arrastando");
+      h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", can);
+      try { h.releasePointerCapture(e.pointerId); } catch (x) {}
+      if (cancela) return;
+      if (alvo) c.mover(id, c.id(alvo), depois);
+      else if (c.fundo && c.fundo(cx, cy)) c.mover(id, null, false);
+    }
+    function up(ev) { fim(ev, false); }
+    function can(ev) { fim(ev, true); }
+    h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", can);
+    h.addEventListener("click", function (k) { k.stopPropagation(); }, { once: true, capture: true });   // o fim do arrasto não vira "escolher o item"
+    passo();
+  });
+}
+var ul = $("lista-itens");
+if (ul) {
+  arrasto({ raiz: ul, linha: "li[data-id]", alca: ".tq-alca", id: function (r) { return r.dataset.id; },
+    depois: function (acima) { return acima; },                    // na lista, "acima na tela" = "na frente" na folha
+    cima: "tq-cima", baixo: "tq-baixo",
+    rolagem: function () { return $("lista-itens-caixa"); },
+    fundo: function (x, y) { var b = $("lista-itens-caixa").getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; },
+    mover: function (id, tid, depois) { if (TQ.mover) TQ.mover(id, tid, depois); } });
+  var poeAlcas = function () {
+    Array.prototype.forEach.call(ul.querySelectorAll("li[data-id]"), function (li) {
+      li.draggable = false;
+      if (!li.querySelector(".tq-alca")) {
+        var a = el("span", "tq-alca", "⠿"); a.setAttribute("aria-label", "Arrastar para mudar a ordem"); li.insertBefore(a, li.firstChild);   // antes de tudo
+      }
+      if (!li.querySelector(".tq-lixo")) {
+        var b = el("button", "tq-lixo"); b.type = "button"; b.title = "Excluir item"; b.setAttribute("aria-label", "Excluir item");
+        b.innerHTML = '<svg aria-hidden="true"><use href="#i-lixo"/></svg>';
+        b.addEventListener("click", function (ev) { ev.stopPropagation(); ev.preventDefault(); if (TQ.apagar) TQ.apagar(li.dataset.id); });
+        li.appendChild(b);   // no fim, onde antes ficava a alça
+      }
+    });
+  };
+  new MutationObserver(poeAlcas).observe(ul, { childList: true });
+  poeAlcas();
+  var vz = document.querySelector("#camadas p.vazio");
+  if (vz && /^Arraste para mudar a ordem/.test(vz.textContent))
+    vz.textContent = "Arraste a alça ⠿ para mudar a ordem: o que está em cima da lista fica na frente na folha. O olho esconde o item; o cadeado impede de mexer nele; a lixeira exclui o item.";
+}
+var prop = $("prop");
+if (prop) arrasto({ raiz: prop, linha: "[data-lgrow]", alca: ".lg-alca", id: function (r) { return +r.dataset.lgrow; },
+  depois: function (acima) { return !acima; },
+  cima: "sobre-cima", baixo: "sobre-baixo",
+  rolagem: function () { return prop; },
+  mover: function (id, tid, depois) { if (TQ.lgMover) TQ.lgMover(id, tid, depois); } });
+
+/* ==========================================================================
+   Passo 13 — Gaveta de ferramentas no canto direito: Selecionar, Ímã e zoom.
+   Fica recolhida; o puxador (seta) sobe e esconde os botões. Não há mais o botão "Ângulo".
+   ========================================================================== */
+TQ.imaOff = false;
+var modoSel = false, pill = null, bSel = null;
+var ICONES = {
+  varios: '<path d="M7 7V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1"/><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M6.5 14.5l2.5 2.5 4.5-5"/>',
+  ima: '<path d="M4 3h5v9a3 3 0 0 0 6 0V3h5v9a8 8 0 0 1-16 0z"/><path d="M4 7.5h5M15 7.5h5"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  menos: '<path d="M5 12h14"/>',
+  ajustar: '<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><rect x="8.5" y="9" width="7" height="6" rx="1"/>',
+  seta: '<path d="M6 15l6-6 6 6"/>',
+  guias: '<path d="M8 3v18"/><path d="M3 15h18"/><path d="M5 6l3-3 3 3M18 12l3 3-3 3"/>',
+  guiaV: '<path d="M12 3v18"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/>',
+  guiaH: '<path d="M3 12h18"/><path d="M9 7l3-3 3 3M9 17l3 3 3-3"/>'
+};
+function btnIc(icone, rotulo, titulo) {                       // botão só com ícone (traço = cor do texto do botão)
+  var b = btn("", "", rotulo);
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONES[icone] + '</svg>';
+  b.title = titulo || rotulo;
+  return b;
+}
+if (palco) {
+  var dock = el("div"); dock.id = "tq-dock";
+  var gaveta = el("div"); gaveta.id = "tq-gaveta"; gaveta.inert = true;
+  var puxador = btnIc("seta", "Mostrar ferramentas"); puxador.id = "tq-puxador";
+  puxador.setAttribute("aria-expanded", "false"); puxador.setAttribute("aria-controls", "tq-gaveta");
+
+  bSel = btnIc("varios", "Selecionar", "Selecionar: toque nos itens para escolher vários");
+  var bIma = btnIc("ima", "Ímã", "Ímã: encosta nas bordas e nas guias");
+  var bGv = btnIc("guiaV", "Nova guia vertical", "Nova guia vertical: aparece no meio, depois arraste"),
+      bGh = btnIc("guiaH", "Nova guia horizontal", "Nova guia horizontal: aparece no meio, depois arraste");
+  bGv.addEventListener("click", function () { if (TQ.novaGuia) TQ.novaGuia("v"); });
+  bGh.addEventListener("click", function () { if (TQ.novaGuia) TQ.novaGuia("h"); });
+  var bReg = $("b-regua");   // botão "Régua" da barra de cima (à direita de Folha)
+  if (bReg) bReg.addEventListener("click", function () { if (TQ.reguaLiga) TQ.reguaLiga(!(TQ.reguaVis && TQ.reguaVis())); });
+  var bMais = btnIc("mais", "Aproximar"), bMenos = btnIc("menos", "Afastar"), bAj = btnIc("ajustar", "Ajustar a folha na tela");
+  bSel.setAttribute("aria-pressed", "false"); bIma.setAttribute("aria-pressed", "true");
+
+  function roda(dy) {                                              // o mesmo caminho da roda do mouse
+    var r = palco.getBoundingClientRect();
+    palco.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: dy, deltaMode: 0, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+  }
+  bMais.addEventListener("click", function () { roda(-120); });
+  bMenos.addEventListener("click", function () { roda(120); });
+  bAj.addEventListener("click", function () { var z = $("zoom-chip"); if (z) z.click(); });
+  bIma.addEventListener("click", function () { TQ.imaOff = !TQ.imaOff; bIma.setAttribute("aria-pressed", TQ.imaOff ? "false" : "true"); aviso(TQ.imaOff ? "Ímã desligado." : "Ímã ligado."); });
+  bSel.addEventListener("click", function () { ligaSel(!modoSel); });
+
+  function gavetaAbre(on) {
+    gaveta.classList.toggle("aberta", on); gaveta.inert = !on;
+    var t = on ? "Ocultar ferramentas" : "Mostrar ferramentas";
+    puxador.setAttribute("aria-expanded", on ? "true" : "false"); puxador.setAttribute("aria-label", t); puxador.title = t;
+  }
+  puxador.addEventListener("click", function () { gavetaAbre(!gaveta.classList.contains("aberta")); });
+
+  [bSel, bIma, el("div"), bMais, bMenos, bAj].forEach(function (x, i) { if (i === 2) x.id = "tq-sep"; gaveta.appendChild(x); });
+  // Guias: gaveta própria ao lado da gaveta de ferramentas; o botão aparece à esquerda da seta, só com a Régua ligada
+  var gavetaG = el("div"); gavetaG.id = "tq-gavetag"; gavetaG.inert = true; gavetaG.appendChild(bGv); gavetaG.appendChild(bGh);
+  var bG = btnIc("guias", "Guias", "Guias: nova guia vertical ou horizontal"); bG.id = "tq-gbtn";
+  bG.setAttribute("aria-expanded", "false"); bG.setAttribute("aria-controls", "tq-gavetag");
+  function gavetaGAbre(on) { gavetaG.classList.toggle("aberta", on); gavetaG.inert = !on; bG.setAttribute("aria-expanded", on ? "true" : "false"); }
+  bG.addEventListener("click", function () { gavetaGAbre(!gavetaG.classList.contains("aberta")); });
+  var colg = el("div"); colg.id = "tq-colg"; colg.appendChild(gavetaG); colg.appendChild(bG);
+  var colf = el("div"); colf.id = "tq-colf"; colf.appendChild(gaveta); colf.appendChild(puxador);
+  dock.appendChild(colg); dock.appendChild(colf); palco.appendChild(dock);
+  TQ.reguaMuda = function (on) {
+    if (bReg) bReg.setAttribute("aria-pressed", on ? "true" : "false");
+    document.body.classList.toggle("tq-regua", !!on); if (!on) gavetaGAbre(false);
+  };
+  TQ.reguaMuda(TQ.reguaVis ? TQ.reguaVis() : false);
+}
+// "Mostrar %": a porcentagem de zoom fica escondida e esse botão (na barra, antes do Tutorial) liga e desliga
+var bPct = $("b-pct");
+if (bPct) {
+  var pctLiga = function (on, grava) {
+    document.body.classList.toggle("tq-pct", on); bPct.setAttribute("aria-pressed", on ? "true" : "false");
+    if (grava) { try { localStorage.setItem("mapinha:layout:zoom-pct", on ? "1" : "0"); } catch (x) {} }
+  };
+  var pctIni = false; try { pctIni = localStorage.getItem("mapinha:layout:zoom-pct") === "1"; } catch (x) {}
+  pctLiga(pctIni, false);
+  bPct.addEventListener("click", function () { pctLiga(!document.body.classList.contains("tq-pct"), true); });
+}
+function contaSel() { return document.querySelectorAll("#pagina .it.sel, #pagina .it.multi, #guias-cam .gd.sel, #lista-itens li.multi").length; }
+function atualizaPilula() {
+  if (!pill) return;
+  var n = document.querySelectorAll("#pagina .it.sel, #pagina .it.multi, #guias-cam .gd.sel").length;
+  pill.querySelector("span").textContent = n === 0 ? "Toque nos itens" : (n === 1 ? "1 selecionado" : n + " selecionados");
+}
+function ligaSel(on) {
+  modoSel = on;
+  if (bSel) bSel.setAttribute("aria-pressed", on ? "true" : "false");
+  document.body.classList.toggle("tq-selecionando", on);
+  if (on) {
+    if (!pill) {
+      pill = el("div"); pill.id = "tq-pill"; pill.appendChild(el("span"));
+      var c = btn("Concluir"); c.addEventListener("click", function () { ligaSel(false); });
+      pill.appendChild(c); document.body.appendChild(pill);
+    }
+    atualizaPilula();
+  } else if (pill) { pill.remove(); pill = null; }
+}
+// cada toque, com o modo ligado, vira o mesmo gesto com Shift (soma ou tira da escolha)
+function comShift(tipo, alvo, e) {
+  var P = tipo.indexOf("pointer") === 0 ? PointerEvent : MouseEvent;
+  alvo.dispatchEvent(new P(tipo, { bubbles: true, cancelable: true, shiftKey: true, clientX: e.clientX, clientY: e.clientY,
+    pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, button: 0, buttons: e.buttons }));
+  setTimeout(atualizaPilula, 60);
+}
+var pag = $("pagina"), gc = $("guias-cam"), cam = $("camadas");
+if (pag) pag.addEventListener("pointerdown", function (e) {
+  if (!modoSel || !e.isTrusted || e.shiftKey || e.pointerType === "mouse") return;
+  var t = e.target, it = t.closest && t.closest(".it");
+  if (!it || t.classList.contains("al") || it.classList.contains("mexer")) return;
+  e.stopImmediatePropagation(); e.preventDefault(); comShift("pointerdown", t, e);
+}, true);
+if (gc) gc.addEventListener("pointerdown", function (e) {
+  if (!modoSel || !e.isTrusted || e.shiftKey || e.pointerType === "mouse") return;
+  var g = e.target.closest && e.target.closest(".gd"); if (!g || g.dataset.id === "tmp") return;
+  e.stopImmediatePropagation(); e.preventDefault(); comShift("pointerdown", g, e);
+}, true);
+if (cam) cam.addEventListener("click", function (e) {
+  if (!modoSel || !e.isTrusted || e.shiftKey) return;
+  var li = e.target.closest && e.target.closest("#lista-itens li[data-id]");
+  if (!li || e.target.closest("input,.tq-alca,.tq-lixo")) return;
+  e.stopImmediatePropagation(); e.preventDefault(); comShift("click", li, e);
+}, true);
+if (pag) new MutationObserver(atualizaPilula).observe(pag, { attributes: true, attributeFilter: ["class"], subtree: true });
+
+/* ==========================================================================
+   Passo 14 — Rascunho automático
+   ========================================================================== */
+var PRE = "sigjr:rascunho:" + GRUPO + ":", CHL = "mapinha:layouts:" + GRUPO, pendente = false;
+function guarda() {
+  if (pendente || !TQ.rascunho || !lid) return;
+  var d; try { d = TQ.rascunho(); } catch (x) { return; }
+  var k = PRE + lid;
+  try {
+    if (!d || !d.temAlt) { localStorage.removeItem(k); return; }  // nada a recuperar (nada mudou ou já foi salvo)
+    delete d.temAlt;
+    localStorage.setItem(k, JSON.stringify({ t: Date.now(), lid: lid, mapa: mapaId, d: d }));
+  } catch (x) {}                                                   // sem espaço ou sem permissão: segue sem rascunho
+}
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") guarda(); });
+addEventListener("pagehide", guarda);
+setInterval(function () { if (document.visibilityState === "visible") guarda(); }, 20000);
+
+function lista() { try { return JSON.parse(localStorage.getItem(CHL) || "[]"); } catch (x) { return []; } }
+function achaRascunho() {
+  var melhor = null;
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i); if (!k || k.indexOf(PRE) !== 0) continue;
+      var r = JSON.parse(localStorage.getItem(k));
+      if (!r || !r.d || !r.d.itens || !r.d.itens.length) continue;
+      if (lid && r.lid !== lid) continue;                          // dentro de um layout, só o dele
+      var e = lista().filter(function (x) { return x.id === r.lid; })[0];
+      if (e && r.t <= (e.d || 0) + 1000) continue;                 // o salvo é mais novo que o rascunho
+      if (!melhor || r.t > melhor.t) melhor = r;
+    }
+  } catch (x) {}
+  return melhor;
+}
+function recupera(r) {
+  try {
+    var CH = "mapinha:layout:" + GRUPO + ":" + r.lid;
+    var antes = localStorage.getItem(CH);
+    if (antes) { try { localStorage.setItem("sigjr:antes-rascunho:" + GRUPO + ":" + r.lid, antes); } catch (x) {} }   // guarda a versão salva
+    localStorage.setItem(CH, JSON.stringify(r.d));
+    var l = lista(), e = l.filter(function (x) { return x.id === r.lid; })[0];
+    if (!e) { e = { id: r.lid, nome: r.d.nome || "Layout", d: 0, n: 0 }; l.unshift(e); }
+    e.nome = r.d.nome || e.nome; e.d = Date.now(); e.n = r.d.itens.length;
+    localStorage.setItem(CHL, JSON.stringify(l));
+    localStorage.removeItem(PRE + r.lid);
+  } catch (x) { aviso("Não consegui recuperar o rascunho (sem espaço no aparelho?).", 4500); pendente = false; return; }
+  var q = new URLSearchParams(location.search); q.delete("novo"); q.delete("nome"); q.set("layout", r.lid);
+  location.href = location.pathname + "?" + q.toString();
+}
+function oferece() {
+  var r = achaRascunho(); if (!r) return;
+  pendente = true;                                                 // não sobrescreve o rascunho antes de a pessoa decidir
+  var b = el("div"); b.id = "tq-rasc"; b.setAttribute("role", "alertdialog");
+  var h = new Date(r.t), hh = ("0" + h.getHours()).slice(-2) + ":" + ("0" + h.getMinutes()).slice(-2);
+  b.appendChild(el("p", "", "Há um rascunho não salvo de “" + (r.d.nome || "Layout") + "” (" + hh + ")."));
+  var rec = btn("Recuperar"), des = btn("Descartar", "sec");
+  rec.addEventListener("click", function () { recupera(r); });
+  des.addEventListener("click", function () { try { localStorage.removeItem(PRE + r.lid); } catch (x) {} pendente = false; b.remove(); });
+  b.appendChild(rec); b.appendChild(des); document.body.appendChild(b);
+}
+setTimeout(oferece, 900);
+
+/* ==========================================================================
+   Passo 15 — Exportar no celular: limite de resolução, PDF sem a janela de impressão, compartilhar
+   ========================================================================== */
+TQ.lim = function (pr, w, h) {                                     // ~12 megapixels é o que os celulares aguentam
+  var max = Math.sqrt(12e6 / (w * h));
+  if (pr > max) { aviso("Resolução reduzida para caber no celular.", 3500); return Math.max(0.3, max); }
+  return pr;
+};
+function baixa(blob, nome) {
+  var url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+}
+TQ.entrega = function (blob, nome, tipo) {                         // o toque que abre a folha de compartilhar vale como "gesto" do usuário
+  semAviso();
+  var ant = $("tq-entrega"); if (ant) ant.remove();
+  var f = el("div"); f.id = "tq-entrega"; f.setAttribute("role", "dialog");
+  f.appendChild(el("p", "", "Arquivo pronto: " + nome));
+  var arq = null; try { arq = new File([blob], nome, { type: tipo }); } catch (x) {}
+  var pode = !!(arq && navigator.canShare && navigator.canShare({ files: [arq] }));
+  if (pode) {
+    var s = btn("Compartilhar");
+    s.addEventListener("click", function () { navigator.share({ files: [arq], title: nome }).then(function () { f.remove(); }, function () {}); });
+    f.appendChild(s);
+  }
+  var d = btn("Baixar", pode ? "sec" : ""), x = btn("Fechar", "sec");
+  d.addEventListener("click", function () { baixa(blob, nome); f.remove(); });
+  x.addEventListener("click", function () { f.remove(); });
+  f.appendChild(d); f.appendChild(x); document.body.appendChild(f);
+  return true;
+};
+// PDF de uma página: a folha vira imagem JPEG e é embutida num PDF escrito à mão (sem biblioteca)
+TQ.montaPdf = function (jpg, iw, ih, ptW, ptH) {
+  var enc = new TextEncoder(), partes = [], pos = 0, off = [];
+  function add(x) { var b = typeof x === "string" ? enc.encode(x) : x; partes.push(b); pos += b.length; }
+  function obj(n, corpo) { off[n] = pos; add(n + " 0 obj\n" + corpo + "\nendobj\n"); }
+  var w = ptW.toFixed(2), h = ptH.toFixed(2), cont = "q " + w + " 0 0 " + h + " 0 0 cm /Im0 Do Q";
+  add("%PDF-1.4\n");
+  obj(1, "<</Type/Catalog/Pages 2 0 R>>");
+  obj(2, "<</Type/Pages/Kids[3 0 R]/Count 1>>");
+  obj(3, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 " + w + " " + h + "]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>");
+  off[4] = pos;
+  add("4 0 obj\n<</Type/XObject/Subtype/Image/Width " + iw + "/Height " + ih + "/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length " + jpg.length + ">>\nstream\n");
+  add(jpg); add("\nendstream\nendobj\n");
+  obj(5, "<</Length " + cont.length + ">>\nstream\n" + cont + "\nendstream");
+  var xref = pos, t = "xref\n0 6\n0000000000 65535 f \n";
+  for (var i = 1; i <= 5; i++) t += ("0000000000" + off[i]).slice(-10) + " 00000 n \n";
+  add(t + "trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n" + xref + "\n%%EOF\n");
+  var out = new Uint8Array(pos), p = 0;
+  partes.forEach(function (b) { out.set(b, p); p += b.length; });
+  return new Blob([out], { type: "application/pdf" });
+};
+var FILTRO = function (n) {                                        // o mesmo filtro da exportação em PNG (sem alças nem guias)
+  var c = n && n.classList; if (!c) return true;
+  return !(c.contains("al") || c.contains("lh") || c.contains("rot") || c.contains("halo") || c.contains("smart-guide") || c.contains("smart-guide-point"));
+};
+TQ.pdf = function (c) {
+  aviso("Gerando o PDF…", 40000);
+  c.fn().then(function (h) {
+    return new Promise(function (r) { setTimeout(r, 400); }).then(function () {
+      var pr = TQ.lim(Math.min(3, 8000 / Math.max(c.W, c.H)), c.W, c.H);
+      return h.toCanvas($("pagina"), { pixelRatio: pr, width: c.W, height: c.H, backgroundColor: "#ffffff",
+        style: { transform: "none", boxShadow: "none" }, filter: FILTRO });
+    });
+  }).then(function (cv) {
+    return new Promise(function (r) { cv.toBlob(r, "image/jpeg", 0.92); }).then(function (jb) {
+      if (!jb) throw new Error("canvas");
+      return jb.arrayBuffer().then(function (buf) {
+        var nome = (c.nome || "layout").replace(/[\\/:*?"<>|]+/g, "_").trim() || "layout";
+        return TQ.entrega(TQ.montaPdf(new Uint8Array(buf), cv.width, cv.height, c.W * 0.75, c.H * 0.75), nome + ".pdf", "application/pdf");
+      });
+    });
+  }).catch(function () { aviso("Não consegui gerar o PDF: a folha é grande demais para este aparelho. Tente exportar em PNG ou reduzir a folha.", 6000); });
+};
+// deixa a biblioteca de imagem pronta, para o primeiro "Exportar" não demorar
+if (!window.htmlToImage && !qs.get("sem-pre") && lid) setTimeout(function () {
+  if (window.htmlToImage) return;
+  var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"; s.async = true;
+  document.head.appendChild(s);
+}, 3000);
+var ARRASTO_CAB = "#color-picker-popover .cp-header, #grid-dialog-drag";
+
+/* ==========================================================================
+   Entrega 4 — Passo 18: textos sem mouse e sem teclado (o que sobrou), em memória e só no toque
+   ========================================================================== */
+var RX_TECLA = /Ctrl|Shift|Esc\b|[Bb]otão direito|[Dd]uplo clique|[Cc]lique duas|roda do mouse|teclado|mouse|cursor|Atalho|[Ss]egure|Espaço/;
+function limpaTitulo(t) {                                                 // tira atalhos de teclado dos títulos
+  return traduz(t).replace(/\s*\((?:Ctrl|Shift|Alt)[^)]*\)/g, "");
+}
+function passaTextos(raiz) {
+  var w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      var p = n.parentNode && n.parentNode.nodeName;
+      return (p === "SCRIPT" || p === "STYLE" || !RX_TECLA.test(n.nodeValue)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    }
+  }), n, lista = [];
+  while ((n = w.nextNode())) lista.push(n);
+  lista.forEach(function (t) { var v = traduz(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; });
+  Array.prototype.forEach.call(raiz.querySelectorAll("[title]"), function (e) {
+    var t = e.getAttribute("title"), v = limpaTitulo(t);
+    if (v !== t) e.setAttribute("title", v);
+  });
+}
+passaTextos(document.body);
+function traduzPassos(arr) { (arr || []).forEach(function (p) { if (p && typeof p.x === "string") p.x = traduz(p.x); }); }
+Array.prototype.forEach.call(document.querySelectorAll("[data-dica]"), function (e) {   // dicas por toque longo copiam o texto do tutorial
+  var v = traduz(e.getAttribute("data-dica")); e.setAttribute("data-dica", v);
+});
+
+if (window.gisTour && gisTour.iniciar) {                                 // passos montados na hora (ex.: Propriedades da camada) também entram
+  var iniciaTour = gisTour.iniciar;
+  gisTour.iniciar = function (passos) { traduzPassos(passos); return iniciaTour.apply(this, arguments); };
+}
+
+/* botões que só têm título: toque longo mostra o título (os que já têm dica de ferramenta ficam como estão) */
+var tTit = 0, engoleTit = false;
+document.addEventListener("pointerdown", function (e) {
+  engoleTit = false; clearTimeout(tTit);
+  if (e.pointerType === "mouse") return;
+  var b = e.target.closest && e.target.closest("button[title], [role=\"button\"][title]");
+  if (!b || b.hasAttribute("data-dica")) return;
+  var x0 = e.clientX, y0 = e.clientY;
+  function para(ev) { if (ev && ev.type === "pointermove" && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return; clearTimeout(tTit); document.removeEventListener("pointermove", para, true); document.removeEventListener("pointerup", para, true); document.removeEventListener("pointercancel", para, true); }
+  tTit = setTimeout(function () {
+    var t = b.getAttribute("title"); if (!t) return;
+    TQ.aviso(t, 2200); engoleTit = true;
+  }, 550);
+  document.addEventListener("pointermove", para, true); document.addEventListener("pointerup", para, true); document.addEventListener("pointercancel", para, true);
+}, true);
+document.addEventListener("click", function (e) {
+  if (engoleTit) { engoleTit = false; e.stopPropagation(); e.preventDefault(); }   // o toque longo só mostra o nome
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passos 11 e 19: teclado virtual (visualViewport), atributos de teclado e foco
+   ========================================================================== */
+var vv = window.visualViewport, raizDoc = document.documentElement, ultimoTeclado = "";
+function ehCampoTexto(e) { return !!e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(checkbox|radio|button|range|color|file|submit|reset)$/.test(e.type || ""); }
+function sincTeclado() {
+  if (!vv) return;
+  var ae = document.activeElement, t = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+  var on = t > 80 && ehCampoTexto(ae);
+  raizDoc.style.setProperty("--vv-h", Math.round(vv.height) + "px");
+  raizDoc.style.setProperty("--teclado", on ? t + "px" : "0px");
+  document.body.classList.toggle("tq-teclado", on);
+  var chave = on ? (t + "|" + (ae.id || ae.className || ae.tagName)) : "";
+  if (on && chave !== ultimoTeclado) setTimeout(function () { try { ae.scrollIntoView({ block: "center" }); } catch (x) {} }, 90);   // o campo nunca fica sob o teclado
+  ultimoTeclado = chave;
+}
+if (vv) { vv.addEventListener("resize", sincTeclado); vv.addEventListener("scroll", sincTeclado); }
+document.addEventListener("focusin", function () { setTimeout(sincTeclado, 120); });
+document.addEventListener("focusout", function () { setTimeout(sincTeclado, 120); });
+
+function dicasCampo(i) {
+  if (!i || (i.tagName !== "INPUT" && i.tagName !== "TEXTAREA")) return;
+  if (i.tagName === "INPUT" && !i.hasAttribute("enterkeyhint")) i.setAttribute("enterkeyhint", "done");
+  if (i.type === "number" && !i.hasAttribute("inputmode") && i.min !== "" && +i.min >= 0) i.setAttribute("inputmode", "decimal");   // sem teclado numérico quando há negativos
+  if (i.tagName === "INPUT" && i.type === "text" && !i.hasAttribute("autocapitalize")) { i.setAttribute("autocapitalize", "off"); i.setAttribute("spellcheck", "false"); }
+}
+["pointerdown", "focusin"].forEach(function (ev) { document.addEventListener(ev, function (e) { dicasCampo(e.target); }, true); });
+
+/* ==========================================================================
+   Entrega 4 — Passo 17: janelas flutuantes viram folha inferior; no celular não há arraste
+   ========================================================================== */
+document.addEventListener("pointerdown", function (e) {
+  if (!TQ.cel.matches) return;
+  var c = e.target.closest && e.target.closest(ARRASTO_CAB);
+  if (c && !e.target.closest("button")) e.stopPropagation();           // o código de arraste do aplicativo nem chega a rodar
+}, true);
+
+/* ==========================================================================
+   Entrega 4 — Passo 21: instalar como aplicativo (o link é injetado só no toque)
+   ========================================================================== */
+[["manifest", "manifest.webmanifest"], ["apple-touch-icon", "icon-180.png"]].forEach(function (p) {
+  if (document.querySelector('link[rel="' + p[0] + '"]')) return;
+  var l = document.createElement("link"); l.rel = p[0]; l.href = p[1]; document.head.appendChild(l);
+});
+traduzPassos(window.PASSOS_TUTORIAL_LAYOUT);
 })();
 </script>
 </body>
