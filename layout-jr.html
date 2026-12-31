@@ -450,6 +450,14 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color],input
 @supports (-moz-appearance:none){
   .barra{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--agua) 55%,transparent) transparent}
 }
+/* Com mouse: a rolagem só aparece com o ponteiro em cima e cabe no respiro de baixo (10px, igual ao de cima) */
+@media (hover:hover) and (pointer:fine){
+  .barra{overflow-x:scroll;padding-bottom:2px}
+  .barra::-webkit-scrollbar{height:8px}
+  .barra::-webkit-scrollbar-thumb{border-width:2px}
+  .barra:not(:hover)::-webkit-scrollbar-thumb{background:transparent}
+  @supports (-moz-appearance:none){.barra:not(:hover){scrollbar-color:transparent transparent}}
+}
 
 /* ---------- Diálogo Exportar (PNG ou PDF) ---------- */
 #export-overlay{display:none;position:fixed;inset:0;z-index:9400;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:12px}
@@ -9038,6 +9046,86 @@ window.addEventListener("blur", fimSeg);
 /* não tirar o foco do campo (o teclado não fecha) e não selecionar texto ao tocar numa seta */
 document.addEventListener("mousedown", function (e) { if (e.target.closest && e.target.closest(".num-seta")) e.preventDefault(); }, true);
 document.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest(".num-seta")) e.preventDefault(); }, true);
+})();
+</script>
+<style id="rolagem-suave">
+/* Com mouse: troca a rolagem nativa (que não sabe esmaecer) por uma própria */
+.barra-trilho{display:none}
+@media (hover:hover) and (pointer:fine){
+  .barra.rolagem-propria{overflow-x:auto;scrollbar-width:none;padding-top:10px;padding-bottom:10px}
+  /* com rolagem: 10px livres sob o divisor (igual em cima) + 6px da barra + 2px até a borda */
+  .barra.rolagem-propria.com-rolagem{padding-bottom:18px}
+  .barra.rolagem-propria::-webkit-scrollbar{display:none;height:0}
+  .barra-base{flex:none;height:0;position:relative;z-index:1100}
+  .barra-trilho{display:block;position:absolute;left:10px;right:10px;bottom:2px;height:10px;opacity:0;visibility:hidden;
+    transition:opacity .8s ease .25s,visibility 0s linear 1.05s}   /* saída: devagar */
+  .barra-trilho.ativa{opacity:1;visibility:visible;transition:opacity .18s ease,visibility 0s}   /* entrada: rápida */
+  .barra-polegar{position:absolute;left:0;bottom:2px;height:6px;border-radius:999px;background:var(--agua);cursor:grab;touch-action:none}
+  .barra-polegar::before{content:"";position:absolute;inset:-4px 0 -2px}   /* área de clique maior */
+  .barra-trilho.arrastando .barra-polegar{background:var(--sol);cursor:grabbing}
+}
+</style>
+<script>
+(function(){
+  var br=document.querySelector(".barra");if(!br)return;
+  var base=document.createElement("div"),trilho=document.createElement("div"),pol=document.createElement("div");
+  base.className="barra-base";trilho.className="barra-trilho";pol.className="barra-polegar";
+  base.setAttribute("aria-hidden","true");
+  trilho.appendChild(pol);base.appendChild(trilho);br.after(base);br.classList.add("rolagem-propria");
+  var emCima=false,arraste=null;
+  function medir(){
+    var sobra=br.scrollWidth-br.clientWidth,w=trilho.clientWidth;
+    br.classList.toggle("com-rolagem",sobra>1);
+    trilho.classList.toggle("ativa",sobra>1&&(emCima||!!arraste));
+    if(sobra<=1||!w){pol.style.width="0";return}
+    var t=Math.max(48,w*br.clientWidth/br.scrollWidth);
+    pol.style.width=t+"px";
+    pol.style.transform="translateX("+((w-t)*br.scrollLeft/sobra)+"px)";
+  }
+  [br,trilho].forEach(function(el){
+    el.addEventListener("mouseenter",function(){emCima=true;medir()});
+    el.addEventListener("mouseleave",function(){emCima=false;medir()});
+  });
+  br.addEventListener("scroll",medir,{passive:true});
+  trilho.addEventListener("wheel",function(e){br.scrollLeft+=e.deltaY+e.deltaX;e.preventDefault()},{passive:false});
+  trilho.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;
+    e.preventDefault();
+    if(e.target!==pol){   // clique no trilho: pula para o ponto
+      var r=trilho.getBoundingClientRect();
+      br.scrollLeft=(e.clientX-r.left)/r.width*br.scrollWidth-br.clientWidth/2;
+    }
+    arraste={x:e.clientX,ini:br.scrollLeft};trilho.setPointerCapture(e.pointerId);
+    trilho.classList.add("arrastando");medir();
+  });
+  trilho.addEventListener("pointermove",function(e){
+    if(!arraste)return;
+    var livre=trilho.clientWidth-pol.offsetWidth;
+    if(livre>0)br.scrollLeft=arraste.ini+(e.clientX-arraste.x)*(br.scrollWidth-br.clientWidth)/livre;
+  });
+  function soltar(){arraste=null;trilho.classList.remove("arrastando");medir()}
+  trilho.addEventListener("pointerup",soltar);trilho.addEventListener("lostpointercapture",soltar);
+  window.addEventListener("resize",medir);
+  if(window.ResizeObserver){var ro=new ResizeObserver(medir);ro.observe(br);[].forEach.call(br.children,function(c){ro.observe(c)})}
+  medir();
+})();
+</script>
+<style>
+/* toque: a faixa só aparece enquanto se rola (igual ao index) */
+@media (pointer:coarse){
+  .barra{scrollbar-width:thin}
+  @supports not (scrollbar-width:thin){.barra::-webkit-scrollbar{display:none}}
+}
+@media print{.barra-base{display:none!important}}
+</style>
+<script>
+/* roda do mouse sobre a barra rola na horizontal (igual ao index) */
+(function(){
+  var br=document.querySelector(".barra");if(!br)return;
+  br.addEventListener("wheel",function(e){
+    if(br.scrollWidth<=br.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    br.scrollLeft+=e.deltaY;e.preventDefault();
+  },{passive:false});
 })();
 </script>
 </body>

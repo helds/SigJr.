@@ -1867,6 +1867,28 @@ window.TQ = (function () {
 </svg>
 
 <header id="topo">
+  <a id="b-baixar" hidden href="https://github.com/helds/SigJr.-App/releases/latest">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Baixar para Windows
+  </a>
+  <style>
+    #b-baixar{position:absolute;left:20px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px;border:2px solid var(--agua);border-radius:8px;color:var(--agua);font-size:14px;font-weight:700;text-decoration:none}
+    #b-baixar[hidden]{display:none}
+    #b-baixar:hover{background:var(--agua-claro)}
+    #b-baixar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    @media (max-width:640px){#b-baixar{display:none}}
+  </style>
+  <script>
+  /* só no navegador do Windows (nunca dentro do app); o link aponta para o .exe da release mais recente */
+  (function(){
+    var u=navigator.userAgent,a=document.getElementById("b-baixar");
+    if(!/Windows/.test(u)||/Electron/.test(u))return;
+    a.hidden=false;
+    fetch("https://api.github.com/repos/helds/SigJr.-App/releases/latest").then(function(r){return r.ok?r.json():null}).then(function(r){
+      var exe=r&&(r.assets||[]).filter(function(x){return /\.exe$/i.test(x.name)})[0];
+      if(exe)a.href=exe.browser_download_url;
+    }).catch(function(){});   /* sem resposta: o botão abre a página da release */
+  })();
+  </script>
   <div class="logo">Sig<span>Jr.</span></div>
   <select id="tema" aria-label="Tema de cores"><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="oceano">Oceano</option><option value="ameixa">Ameixa</option><option value="brasa">Brasa</option></select>
 </header>
@@ -11476,6 +11498,14 @@ input[type=checkbox],input[type=radio],input[type=range],input[type=color],input
 @supports (-moz-appearance:none){
   .barra,#menubar{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--agua) 55%,transparent) transparent}
 }
+/* Com mouse: a rolagem só aparece com o ponteiro em cima e cabe no respiro de baixo (10px, igual ao de cima) */
+@media (hover:hover) and (pointer:fine){
+  .barra{overflow-x:scroll;padding-bottom:2px}
+  .barra::-webkit-scrollbar{height:8px}
+  .barra::-webkit-scrollbar-thumb{border-width:2px}
+  .barra:not(:hover)::-webkit-scrollbar-thumb,#menubar:not(:hover)::-webkit-scrollbar-thumb{background:transparent}
+  @supports (-moz-appearance:none){.barra:not(:hover),#menubar:not(:hover){scrollbar-color:transparent transparent}}
+}
 </style>
 <div id="color-picker-overlay">
   <div id="color-picker-popover" role="dialog" aria-modal="false" aria-labelledby="cp-titulo">
@@ -13217,6 +13247,68 @@ document.addEventListener("click", function (e) {
    Entrega 4 — Passo 19: no toque o teclado só sobe quando a pessoa toca num campo
    ========================================================================== */
 addEventListener("resize", alturaBarra);
+})();
+</script>
+<style id="rolagem-suave">
+/* Com mouse: troca a rolagem nativa (que não sabe esmaecer) por uma própria */
+.barra-trilho{display:none}
+@media (hover:hover) and (pointer:fine){
+  #mapa .barra.rolagem-propria{overflow-x:auto;scrollbar-width:none;padding-top:10px;padding-bottom:10px}
+  /* com rolagem: 10px livres sob o divisor (igual em cima) + 6px da barra + 2px até a borda */
+  #mapa .barra.rolagem-propria.com-rolagem{padding-bottom:18px}
+  #mapa .barra.rolagem-propria::-webkit-scrollbar{display:none;height:0}
+  .barra-base{flex:none;height:0;position:relative;z-index:1100}
+  .barra-trilho{display:block;position:absolute;left:10px;right:10px;bottom:2px;height:10px;opacity:0;visibility:hidden;
+    transition:opacity .8s ease .25s,visibility 0s linear 1.05s}   /* saída: devagar */
+  .barra-trilho.ativa{opacity:1;visibility:visible;transition:opacity .18s ease,visibility 0s}   /* entrada: rápida */
+  .barra-polegar{position:absolute;left:0;bottom:2px;height:6px;border-radius:999px;background:var(--agua);cursor:grab;touch-action:none}
+  .barra-polegar::before{content:"";position:absolute;inset:-4px 0 -2px}   /* área de clique maior */
+  .barra-trilho.arrastando .barra-polegar{background:var(--sol);cursor:grabbing}
+}
+</style>
+<script>
+(function(){
+  var br=document.querySelector("#mapa .barra");if(!br)return;
+  var base=document.createElement("div"),trilho=document.createElement("div"),pol=document.createElement("div");
+  base.className="barra-base";trilho.className="barra-trilho";pol.className="barra-polegar";
+  base.setAttribute("aria-hidden","true");
+  trilho.appendChild(pol);base.appendChild(trilho);br.after(base);br.classList.add("rolagem-propria");
+  var emCima=false,arraste=null;
+  function medir(){
+    var sobra=br.scrollWidth-br.clientWidth,w=trilho.clientWidth;
+    br.classList.toggle("com-rolagem",sobra>1);
+    trilho.classList.toggle("ativa",sobra>1&&(emCima||!!arraste));
+    if(sobra<=1||!w){pol.style.width="0";return}
+    var t=Math.max(48,w*br.clientWidth/br.scrollWidth);
+    pol.style.width=t+"px";
+    pol.style.transform="translateX("+((w-t)*br.scrollLeft/sobra)+"px)";
+  }
+  [br,trilho].forEach(function(el){
+    el.addEventListener("mouseenter",function(){emCima=true;medir()});
+    el.addEventListener("mouseleave",function(){emCima=false;medir()});
+  });
+  br.addEventListener("scroll",medir,{passive:true});
+  trilho.addEventListener("wheel",function(e){br.scrollLeft+=e.deltaY+e.deltaX;e.preventDefault()},{passive:false});
+  trilho.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;
+    e.preventDefault();
+    if(e.target!==pol){   // clique no trilho: pula para o ponto
+      var r=trilho.getBoundingClientRect();
+      br.scrollLeft=(e.clientX-r.left)/r.width*br.scrollWidth-br.clientWidth/2;
+    }
+    arraste={x:e.clientX,ini:br.scrollLeft};trilho.setPointerCapture(e.pointerId);
+    trilho.classList.add("arrastando");medir();
+  });
+  trilho.addEventListener("pointermove",function(e){
+    if(!arraste)return;
+    var livre=trilho.clientWidth-pol.offsetWidth;
+    if(livre>0)br.scrollLeft=arraste.ini+(e.clientX-arraste.x)*(br.scrollWidth-br.clientWidth)/livre;
+  });
+  function soltar(){arraste=null;trilho.classList.remove("arrastando");medir()}
+  trilho.addEventListener("pointerup",soltar);trilho.addEventListener("lostpointercapture",soltar);
+  window.addEventListener("resize",medir);
+  if(window.ResizeObserver){var ro=new ResizeObserver(medir);ro.observe(br);[].forEach.call(br.children,function(c){ro.observe(c)})}
+  medir();
 })();
 </script>
 </body>
